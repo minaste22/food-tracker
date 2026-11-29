@@ -245,13 +245,19 @@ function sheetAdd(){
     ${hid.length?`<div class="small mute" style="margin:6px 0 8px">Hidden calories · tap to add one portion</div>
     <div>${hid.map(f=>`<button class="chip" style="background:var(--c-l)" data-act="quickHidden" data-id="${f.id}">${esc(f.name)} <span class="mute small">${esc(f.unitName)} · ${r0(f.kcal*f.unitG/100)}</span></button>`).join('')}</div>`:''}`);
 }
-let amtMode='g', amtVal='';
+let amtMode='g', amtVal='', amtW=1, amtF=0;
+const FRACS=[[0,'–'],[0.25,'¼'],[1/3,'⅓'],[0.5,'½'],[2/3,'⅔'],[0.75,'¾']];
+const num=v=>parseFloat(String(v).replace(',','.'));
+const fracLabel=(w,f)=>{const fl=(FRACS.find(x=>Math.abs(x[0]-f)<1e-6)||[0,''])[1];return (w?w:'')+(f?fl:'')||'0'};
 function sheetAmount(label){
-  const f=picked, n=parseFloat(amtVal)||0, g=amtMode==='u'?n*f.unitG:n, m=calc(f,g);
+  const f=picked, n=amtMode==='u'?amtW+amtF:(num(amtVal)||0), g=amtMode==='u'?n*f.unitG:n, m=calc(f,g);
   openSheet(`<div class="row" style="margin-bottom:10px"><button class="add" data-act="unpick">‹ Back</button><button class="x" data-act="close">×</button></div>
     <h2>${esc(f.name)}</h2><div class="small mute" style="margin-bottom:12px">per 100 g: ${r0(f.kcal)} kcal · P ${r1(f.p)} · C ${r1(f.c)} · F ${r1(f.f)}</div>
     ${f.unitG?`<div class="seg"><button class="${amtMode==='g'?'on':''}" data-act="amtMode" data-m="g">Grams</button><button class="${amtMode==='u'?'on':''}" data-act="amtMode" data-m="u">${esc(f.unitName)} (${f.unitG} g)</button></div>`:''}
-    <input type="number" inputmode="decimal" placeholder="${amtMode==='u'?'How many':'Grams'}" value="${esc(amtVal)}" data-input="amt" id="amt">
+    ${amtMode==='u'?`<div class="card" style="padding:12px 14px"><div class="row"><span class="mute small">How many</span><b style="font-size:22px">${fracLabel(amtW,amtF)} ${esc(f.unitName)}</b></div>
+      <div style="margin-top:10px">${[0,1,2,3,4,5].map(w=>`<button class="chip ${w===amtW?'on':''}" style="min-width:42px;justify-content:center" data-act="setW" data-v="${w}">${w}</button>`).join('')}</div>
+      <div>${FRACS.map(([v,l])=>`<button class="chip ${Math.abs(v-amtF)<1e-6?'on':''}" style="min-width:42px;justify-content:center;font-size:17px" data-act="setF" data-v="${v}">${l}</button>`).join('')}</div></div>`
+    :`<input type="text" inputmode="decimal" placeholder="Grams" value="${esc(amtVal)}" data-input="amt" id="amt">`}
     <div class="grid4" style="margin:14px 0">
       <div class="stat" style="background:var(--kcal-l);border:0"><div class="small">kcal</div><b>${r0(m.kcal)}</b></div>
       <div class="stat" style="background:var(--p-l);border:0"><div class="small">Protein</div><b>${r1(m.p)}</b></div>
@@ -286,12 +292,12 @@ function sheetFood(f){
   openSheet(`<div class="row" style="margin-bottom:6px"><h2>${isNew?'New food':'Edit food'}</h2><button class="x" data-act="close">×</button></div>
     <p class="small mute" style="margin:0">Copy from the label, per 100 g.</p>
     <label class="f">Name</label><input id="fName" value="${esc(f.name||'')}" placeholder="Greek yogurt 2%">
-    <div class="grid2"><div><label class="f">kcal</label><input id="fK" type="number" inputmode="decimal" value="${f.kcal??''}"></div>
-    <div><label class="f" style="color:var(--p)">Protein g</label><input id="fP" type="number" inputmode="decimal" value="${f.p??''}"></div>
-    <div><label class="f" style="color:var(--c)">Carbs g</label><input id="fC" type="number" inputmode="decimal" value="${f.c??''}"></div>
-    <div><label class="f" style="color:var(--f)">Fat g</label><input id="fF" type="number" inputmode="decimal" value="${f.f??''}"></div></div>
+    <div class="grid2"><div><label class="f">kcal</label><input id="fK" type="text" inputmode="decimal" value="${f.kcal??''}"></div>
+    <div><label class="f" style="color:var(--p)">Protein g</label><input id="fP" type="text" inputmode="decimal" value="${f.p??''}"></div>
+    <div><label class="f" style="color:var(--c)">Carbs g</label><input id="fC" type="text" inputmode="decimal" value="${f.c??''}"></div>
+    <div><label class="f" style="color:var(--f)">Fat g</label><input id="fF" type="text" inputmode="decimal" value="${f.f??''}"></div></div>
     <label class="f">Optional: a piece or spoon (e.g. "slice" = 30 g)</label>
-    <div class="grid2"><input id="fU" value="${esc(f.unitName||'')}" placeholder="slice"><input id="fUG" type="number" inputmode="decimal" value="${f.unitG||''}" placeholder="grams"></div>
+    <div class="grid2"><input id="fU" value="${esc(f.unitName||'')}" placeholder="slice"><input id="fUG" type="text" inputmode="decimal" value="${f.unitG||''}" placeholder="grams"></div>
     <label class="row small" style="margin:14px 0;justify-content:flex-start;gap:10px"><input id="fH" type="checkbox" style="width:22px;height:22px" ${f.hidden?'checked':''}> Show as a hidden-calorie chip</label>
     <button class="btn" data-act="saveFood" data-id="${f.id||''}">Save</button>
     ${isNew?'':`<button class="btn ghost" style="margin-top:8px;color:#A32D2D" data-act="delFood" data-id="${f.id}">Delete</button>`}`);
@@ -304,7 +310,7 @@ function sheetMeal(){
     <div class="card" style="margin-top:12px;padding:6px 14px">${m.items.length?m.items.map((i,ix)=>`<div class="entry"><span>${esc(i.name)} <span class="mute small">· ${esc(i.amt)}</span></span><span>${r0(i.kcal)} <button class="x" data-act="rmItem" data-ix="${ix}">×</button></span></div>`).join(''):'<div class="empty">Add the parts below.</div>'}
     <div class="small mute" style="padding:8px 0;border-top:1px solid var(--line)">Total ${r0(t.kcal)} kcal · <span style="color:var(--p)">${r0(t.p)} P</span> · <span style="color:var(--c)">${r0(t.c)} C</span> · <span style="color:var(--f)">${r0(t.f)} F</span></div></div>
     <div class="grid2"><select id="mFood">${[...fs,...S.foods.filter(f=>f.hidden)].map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
-    <input id="mG" type="number" inputmode="decimal" placeholder="grams"></div>
+    <input id="mG" type="text" inputmode="decimal" placeholder="grams"></div>
     <button class="btn ghost" style="margin:8px 0 14px" data-act="addItem">＋ Add part</button>
     <button class="btn" data-act="saveMeal">Save meal</button>
     ${m.id?`<button class="btn ghost" style="margin-top:8px;color:#A32D2D" data-act="delMeal">Delete meal</button>`:''}`);
@@ -358,7 +364,7 @@ function viewProgress(){
   <div class="card" style="background:var(--kcal);color:#fff;border:0"><div class="small" style="opacity:.85">Thailand in</div>
     <div class="wk"><b>${w}</b><span>weeks</span><b style="margin-left:6px">${dd}</b><span>days</span></div>
     <div class="small" style="opacity:.85">Landing in Bangkok ${parse(s.trip).toLocaleDateString('en-GB',{day:'numeric',month:'long'})}</div></div>
-  <div class="card"><h2>Today's weight</h2><div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="0.1" placeholder="kg" id="wIn" value="${esc(t.weight)}"><button class="btn sm" data-act="saveWeight">Save</button></div></div>
+  <div class="card"><h2>Today's weight</h2><div class="row" style="margin-top:8px"><input type="text" inputmode="decimal" placeholder="kg" id="wIn" value="${esc(t.weight)}"><button class="btn sm" data-act="saveWeight">Save</button></div></div>
   <div class="grid2" style="margin-bottom:12px">
     <div class="stat"><div class="small mute">This week avg</div><div class="v">${thisW.avg?r1(thisW.avg)+' kg':'–'}</div>${diff!==null?`<div class="small" style="color:${diff<=0?'var(--f)':'var(--p)'}">${diff<=0?'▼':'▲'} ${Math.abs(r1(diff))} kg vs last week</div>`:''}</div>
     <div class="stat"><div class="small mute">Avg calories</div><div class="v">${logged.length?r0(avgK):'–'}</div><div class="small mute">${logged.length} day${logged.length===1?"":"s"} logged</div></div></div>
@@ -401,11 +407,13 @@ document.addEventListener('click',e=>{
     nextDay(){const x=parse(cur);x.setDate(x.getDate()+1);cur=dkey(x);render()},
     openAdd(){addMeal=el.dataset.meal;addQ='';addSeg='foods';picked=null;sheetAdd()},
     addSeg(){addSeg=el.dataset.s;sheetAdd()},
-    pickFood(){picked=S.foods.find(f=>f.id===id);amtMode=picked.unitG?'u':'g';amtVal='';sheetAdd();setTimeout(()=>document.getElementById('amt')?.focus(),50)},
+    pickFood(){picked=S.foods.find(f=>f.id===id);amtMode=picked.unitG?'u':'g';amtVal='';amtW=1;amtF=0;sheetAdd();setTimeout(()=>document.getElementById('amt')?.focus(),50)},
     unpick(){picked=null;sheetAdd()},
-    amtMode(){amtMode=el.dataset.m;amtVal='';sheetAdd()},
-    confirmAdd(){const n=parseFloat(amtVal);if(!(n>0)){toast('Enter an amount first');return}
-      const f=picked,g=amtMode==='u'?n*f.unitG:n,lbl=amtMode==='u'?`${n} ${f.unitName}`:`${n} g`;
+    amtMode(){amtMode=el.dataset.m;amtVal='';amtW=1;amtF=0;sheetAdd()},
+    setW(){amtW=+el.dataset.v;sheetAdd()},
+    setF(){amtF=+el.dataset.v;sheetAdd()},
+    confirmAdd(){const n=amtMode==='u'?amtW+amtF:num(amtVal);if(!(n>0)){toast('Enter an amount first');return}
+      const f=picked,g=amtMode==='u'?n*f.unitG:n,lbl=amtMode==='u'?`${fracLabel(amtW,amtF)} ${f.unitName}`:`${n} g`;
       addEntry(f,g,lbl);closeSheet();render()},
     quickHidden(){const f=S.foods.find(x=>x.id===id);addEntry(f,f.unitG,`1 ${f.unitName}`);toast(`${f.name} added`);closeSheet();render()},
     logMeal(){const m=S.meals.find(x=>x.id===id),before=totals(d.entries).p;
@@ -415,10 +423,10 @@ document.addEventListener('click',e=>{
     editEntry(){const en=d.entries.find(x=>x.id===id);
       openSheet(`<div class="row"><h2>${esc(en.name)}</h2><button class="x" data-act="close">×</button></div>
         <p class="mute small">${esc(en.amt)} · ${r0(en.kcal)} kcal · P ${r1(en.p)} · C ${r1(en.c)} · F ${r1(en.f)}</p>
-        <label class="f">Change grams</label><input id="eG" type="number" inputmode="decimal" value="${r1(en.g)}">
+        <label class="f">Change grams</label><input id="eG" type="text" inputmode="decimal" value="${r1(en.g)}">
         <button class="btn" style="margin-top:12px" data-act="saveEntry" data-id="${id}">Save</button>
         <button class="btn ghost" style="margin-top:8px;color:#A32D2D" data-act="delEntry" data-id="${id}">Remove</button>`)},
-    saveEntry(){const en=d.entries.find(x=>x.id===id),g=parseFloat(document.getElementById('eG').value);if(!(g>0))return;
+    saveEntry(){const en=d.entries.find(x=>x.id===id),g=num(document.getElementById('eG').value);if(!(g>0))return;
       const k=g/en.g;['kcal','p','c','f'].forEach(x=>en[x]*=k);en.g=g;en.amt=`${r1(g)} g`;save();closeSheet();render()},
     delEntry(){d.entries=d.entries.filter(x=>x.id!==id);save();closeSheet();render()},
     saveMealFromDay(){const es=d.entries.filter(x=>x.meal===el.dataset.meal);
@@ -428,16 +436,16 @@ document.addEventListener('click',e=>{
     foodsSeg(){foodsSeg=el.dataset.s;render()},
     newFood(){backToAdd=!!el.dataset.back;sheetFood({hidden:!!el.dataset.hidden})},
     editFood(){backToAdd=false;sheetFood(S.foods.find(f=>f.id===id))},
-    saveFood(){const v=x=>document.getElementById(x).value,num=x=>parseFloat(v(x))||0;
+    saveFood(){const v=x=>document.getElementById(x).value,num=x=>parseFloat(v(x).replace(',','.'))||0;
       if(!v('fName').trim()){toast('Give it a name');return}
       const data={name:v('fName').trim(),kcal:num('fK'),p:num('fP'),c:num('fC'),f:num('fF'),unitName:v('fU').trim(),unitG:num('fUG'),hidden:document.getElementById('fH').checked};
       if(data.unitName&&!data.unitG){toast('Add grams for the piece/spoon');return}
       let f;if(id){f=S.foods.find(x=>x.id===id);Object.assign(f,data)}else{f={id:uid(),...data};S.foods.push(f)}
       save();toast('Saved');
-      if(backToAdd&&!f.hidden){picked=f;amtMode=f.unitG?'u':'g';amtVal='';sheetAdd()}else{closeSheet();render()}},
+      if(backToAdd&&!f.hidden){picked=f;amtMode=f.unitG?'u':'g';amtVal='';amtW=1;amtF=0;sheetAdd()}else{closeSheet();render()}},
     delFood(){S.foods=S.foods.filter(f=>f.id!==id);save();closeSheet();render()},
     editMeal(){const m=S.meals.find(x=>x.id===id);draftMeal=m?JSON.parse(JSON.stringify(m)):{id:'',name:'',items:[]};sheetMeal()},
-    addItem(){const f=S.foods.find(x=>x.id===document.getElementById('mFood').value),g=parseFloat(document.getElementById('mG').value);
+    addItem(){const f=S.foods.find(x=>x.id===document.getElementById('mFood').value),g=num(document.getElementById('mG').value);
       if(!f||!(g>0)){toast('Pick a food and grams');return}
       draftMeal.name=document.getElementById('mName').value;draftMeal.items.push({foodId:f.id,name:f.name,g,amt:`${g} g`,...calc(f,g)});sheetMeal()},
     rmItem(){draftMeal.name=document.getElementById('mName').value;draftMeal.items.splice(+el.dataset.ix,1);sheetMeal()},
@@ -455,7 +463,7 @@ document.addEventListener('click',e=>{
     rmList(){S.list=S.list.filter(x=>x.id!==id);save();render()},
     clearDone(){S.list=S.list.filter(x=>!x.done);save();render()},
     addList(){const n=document.getElementById('lName').value.trim();if(!n)return;S.list.push({id:uid(),name:n,done:false});save();render()},
-    saveWeight(){const v=parseFloat(document.getElementById('wIn').value);if(!(v>0)){toast('Enter your weight');return}day(todayKey()).weight=v;save();toast('Weight saved');render()},
+    saveWeight(){const v=num(document.getElementById('wIn').value);if(!(v>0)){toast('Enter your weight');return}day(todayKey()).weight=v;save();toast('Weight saved');render()},
     settings:sheetSettings,
     saveSettings(){const n=x=>parseFloat(document.getElementById(x).value)||0;
       Object.assign(S.settings,{kcal:n('sK'),p:n('sP'),c:n('sC'),f:n('sF'),trip:document.getElementById('sT').value||S.settings.trip});save();toast('Saved');closeSheet();render()},
