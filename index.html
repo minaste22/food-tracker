@@ -101,7 +101,7 @@ const MEALS=[['breakfast','Breakfast','#EF9F27'],['lunch','Lunch','#1D9E75'],['d
 const CATS=[['protein','Protein','#D4537E'],['carbs','Carbs','#EF9F27'],['veg','Veg','#1D9E75'],['fruit','Fruit','#97C459'],['dairy','Dairy','#85B7EB'],['extras','Extras and sauces','#7F77DD'],['snacks','Snacks','#F0997B']];
 const WORKOUTS=['Pilates','Gym','Home workout','Walk'];
 function seed(){
-  const f=(name,kcal,p,c,fat,unitName,unitG,hidden)=>({id:uid(),name,kcal,p,c,f:fat,unitName:unitName||'',unitG:unitG||0,hidden:!!hidden});
+  const f=(name,kcal,p,c,fat,unitName,unitG,hidden)=>({id:uid(),name,kcal,p,c,f:fat,unitName:unitName||'',unitG:unitG||0,hidden:false});
   return {
     settings:{kcal:1450,p:100,c:150,f:50,trip:'2027-02-06'},
     foods:[
@@ -140,6 +140,9 @@ if(!S.basicsV){
   S.basicsV=1;localStorage.setItem(KEY,JSON.stringify(S));
 }
 if(!S.pavlakaGone){S.foods=S.foods.filter(f=>!f.name.startsWith('Slatka pavlaka'));S.pavlakaGone=1;localStorage.setItem(KEY,JSON.stringify(S))}
+if(!S.v7){S.foods.forEach(f=>f.hidden=false);
+  if(!S.foods.some(f=>f.name==='Greek yogurt 2% (Olympus)'))S.foods.push({id:uid(),name:'Greek yogurt 2% (Olympus)',kcal:70,p:9,c:4,f:2,unitName:'',unitG:0});
+  S.v7=1;localStorage.setItem(KEY,JSON.stringify(S))}
 const portions=f=>f.sizes&&f.sizes.length?f.sizes:(f.unitG?[{name:f.unitName,g:f.unitG}]:[]);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 save();
@@ -246,7 +249,7 @@ function sheetAdd(){
   const q=addQ.toLowerCase();
   let list='';
   if(addSeg==='foods'){
-    const fs=(q?[...sortedFoods(),...S.foods.filter(f=>f.hidden)]:sortedFoods()).filter(f=>f.name.toLowerCase().includes(q));
+    const fs=sortedFoods().filter(f=>f.name.toLowerCase().includes(q));
     list=fs.length?fs.map(f=>`<button class="item" data-act="pickFood" data-id="${f.id}"><span>${esc(f.name)}</span><span class="mute small">${r0(f.kcal)} kcal/100 g</span></button>`).join('')
       :`<div class="empty">No foods yet${q?' with that name':''}. Add your own from the label.</div>`;
     list+=`<button class="btn ghost" style="margin-top:10px" data-act="newFood" data-back="1">＋ New food</button>`;
@@ -255,14 +258,12 @@ function sheetAdd(){
     list=ms.length?ms.map(m=>{const t=totals(m.items);return`<button class="item" data-act="logMeal" data-id="${m.id}"><span>${esc(m.name)}</span><span class="mute small">${r0(t.kcal)} kcal · ${r0(t.p)} g P</span></button>`}).join('')
       :`<div class="empty">No saved meals yet. Log a few foods in one meal, then tap "Save as meal".</div>`;
   }
-  const hid=S.foods.filter(f=>f.hidden);
   openSheet(`<div class="row" style="margin-bottom:10px"><h2>Log food</h2><button class="x" data-act="close">×</button></div>
     <div style="margin-bottom:4px">${MEALS.map(([k,l,c])=>`<button class="chip" style="${k===addMeal?`background:${c};color:#fff`:''}" data-act="setMeal" data-m="${k}">${l}</button>`).join('')}</div>
     <input placeholder="Search" value="${esc(addQ)}" data-input="addQ" id="addQ">
     <div class="seg" style="margin-top:10px"><button class="${addSeg==='foods'?'on':''}" data-act="addSeg" data-s="foods">My foods</button><button class="${addSeg==='meals'?'on':''}" data-act="addSeg" data-s="meals">Saved meals</button></div>
     <div class="card list" style="padding:4px 14px">${list}</div>
-    ${hid.length?`<div class="small mute" style="margin:6px 0 8px">Hidden calories</div>
-    <div>${hid.map(f=>`<button class="chip" style="background:var(--c-l)" data-act="quickHidden" data-id="${f.id}">${esc(f.name)} <span class="mute small">${esc(f.unitName)} · ${r0(f.kcal*f.unitG/100)}</span></button>`).join('')}</div>`:''}`);
+`);
 }
 let amtMode='g', amtVal='';
 const FRACS=[[0,'–'],[0.25,'¼'],[1/3,'⅓'],[0.5,'½'],[2/3,'⅔'],[0.75,'¾']];
@@ -293,7 +294,7 @@ function addEntry(f,g,amtLabel){
 
 /* ---------- foods ---------- */
 function viewFoods(){
-  let h=`<h1>My foods</h1><div class="seg"><button class="${foodsSeg==='foods'?'on':''}" data-act="foodsSeg" data-s="foods">Foods</button><button class="${foodsSeg==='meals'?'on':''}" data-act="foodsSeg" data-s="meals">Saved meals</button><button class="${foodsSeg==='hidden'?'on':''}" data-act="foodsSeg" data-s="hidden">Hidden cals</button></div>`;
+  let h=`<h1>My foods</h1><div class="seg"><button class="${foodsSeg==='foods'?'on':''}" data-act="foodsSeg" data-s="foods">Foods</button><button class="${foodsSeg==='meals'?'on':''}" data-act="foodsSeg" data-s="meals">Saved meals</button></div>`;
   if(foodsSeg==='meals'){
     h+=`<div class="card list" style="padding:4px 14px">${S.meals.length?S.meals.map(m=>{const t=totals(m.items);return`<button class="item" data-act="editMeal" data-id="${m.id}"><span>${esc(m.name)}<br><span class="small mute">${m.items.map(i=>esc(i.name)).join(', ')}</span></span><span class="mute small">${r0(t.kcal)} kcal<br>${r0(t.p)} g P</span></button>`}).join(''):'<div class="empty">Build your own meals here, or log foods on Today and tap "Save as meal".</div>'}</div>
       <button class="btn" data-act="editMeal" data-id="">＋ New meal</button>`;
@@ -301,7 +302,7 @@ function viewFoods(){
     const hid=foodsSeg==='hidden', fs=S.foods.filter(f=>!!f.hidden===hid).sort((a,b)=>a.name.localeCompare(b.name));
     h+=`${hid?'<p class="small mute" style="margin-top:0">The sneaky extras: oils, sauces, sweeteners. They show as quick-add chips when you log food.</p>':''}
       <div class="card list" style="padding:4px 14px">${fs.length?fs.map(f=>`<button class="item" data-act="editFood" data-id="${f.id}"><span>${esc(f.name)}${portions(f).length?`<br><span class="small mute">${portions(f).map(u=>`${esc(u.name)} ${u.g} g`).join(' · ')}</span>`:''}</span><span class="small" style="text-align:right">${r0(f.kcal)} kcal<br><span style="color:var(--p)">${r1(f.p)}P</span> <span style="color:var(--c)">${r1(f.c)}C</span> <span style="color:var(--f)">${r1(f.f)}F</span></span></button>`).join(''):'<div class="empty">Add your foods from their labels (values per 100 g).</div>'}</div>
-      <button class="btn" data-act="newFood" data-hidden="${hid?1:''}">＋ New ${hid?'hidden calorie':'food'}</button>`;
+      <button class="btn" data-act="newFood">＋ New food</button>`;
   }
   return h;
 }
@@ -318,7 +319,7 @@ function sheetFood(f){
     ${f.sizes&&f.sizes.length?`<p class="small mute" style="margin:12px 0 0">Sizes: ${f.sizes.map(u=>esc(u.name)+' '+u.g+' g').join(' · ')}. Filling in the piece below replaces them.</p>`:''}
     <label class="f">Optional: a piece or spoon (e.g. "slice" = 30 g)</label>
     <div class="grid2"><input id="fU" value="${esc(f.unitName||'')}" placeholder="slice"><input id="fUG" type="text" inputmode="decimal" value="${f.unitG||''}" placeholder="grams"></div>
-    <label class="row small" style="margin:14px 0;justify-content:flex-start;gap:10px"><input id="fH" type="checkbox" style="width:22px;height:22px" ${f.hidden?'checked':''}> Show as a hidden-calorie chip</label>
+    <div style="height:14px"></div>
     <button class="btn" data-act="saveFood" data-id="${f.id||''}">Save</button>
     ${isNew?'':`<button class="btn ghost" style="margin-top:8px;color:#A32D2D" data-act="delFood" data-id="${f.id}">Delete</button>`}`);
 }
@@ -457,11 +458,11 @@ document.addEventListener('click',e=>{
     editFood(){backToAdd=false;sheetFood(S.foods.find(f=>f.id===id))},
     saveFood(){const v=x=>document.getElementById(x).value,num=x=>parseFloat(v(x).replace(',','.'))||0;
       if(!v('fName').trim()){toast('Give it a name');return}
-      const data={name:v('fName').trim(),kcal:num('fK'),p:num('fP'),c:num('fC'),f:num('fF'),unitName:v('fU').trim(),unitG:num('fUG'),hidden:document.getElementById('fH').checked};
+      const data={name:v('fName').trim(),kcal:num('fK'),p:num('fP'),c:num('fC'),f:num('fF'),unitName:v('fU').trim(),unitG:num('fUG'),hidden:false};
       if(data.unitName&&!data.unitG){toast('Add grams for the piece/spoon');return}
       let f;if(id){f=S.foods.find(x=>x.id===id);if(data.unitG)data.sizes=null;Object.assign(f,data)}else{f={id:uid(),...data};S.foods.push(f)}
       save();toast('Saved');
-      if(backToAdd&&!f.hidden){picked=f;amtMode=portions(f).length?'0':'g';amtVal=portions(f).length?'1':'';sheetAdd()}else{closeSheet();render()}},
+      if(backToAdd){picked=f;amtMode=portions(f).length?'0':'g';amtVal=portions(f).length?'1':'';sheetAdd()}else{closeSheet();render()}},
     delFood(){S.foods=S.foods.filter(f=>f.id!==id);save();closeSheet();render()},
     editMeal(){const m=S.meals.find(x=>x.id===id);draftMeal=m?JSON.parse(JSON.stringify(m)):{id:'',name:'',items:[]};sheetMeal()},
     addItem(){const f=S.foods.find(x=>x.id===document.getElementById('mFood').value),g=num(document.getElementById('mG').value);
