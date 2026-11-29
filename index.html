@@ -108,7 +108,6 @@ function seed(){
       f('Egg',143,12.6,0.7,9.5,'egg',55),
       f('Olive oil',884,0,0,100,'tbsp',13.5,true),
       f('Butter',717,0.9,0.1,81,'10 g',10,true),
-      f('Slatka pavlaka (35%)',337,2.2,3,35,'tbsp',15,true),
       f('Mayonnaise',680,1,0.6,75,'tbsp',14,true),
       f('Agave syrup',310,0,76,0,'tsp',7,true),
       f('Xylitol',240,0,100,0,'tsp',4,true),
@@ -140,6 +139,7 @@ if(!S.basicsV){
   const egg=S.foods.find(x=>x.name==='Egg'&&x.unitG===55);if(egg){egg.unitName='';egg.unitG=0;egg.sizes=[{name:'medium',g:44},{name:'large',g:50}]}
   S.basicsV=1;localStorage.setItem(KEY,JSON.stringify(S));
 }
+if(!S.pavlakaGone){S.foods=S.foods.filter(f=>!f.name.startsWith('Slatka pavlaka'));S.pavlakaGone=1;localStorage.setItem(KEY,JSON.stringify(S))}
 const portions=f=>f.sizes&&f.sizes.length?f.sizes:(f.unitG?[{name:f.unitName,g:f.unitG}]:[]);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 save();
@@ -246,7 +246,7 @@ function sheetAdd(){
   const q=addQ.toLowerCase();
   let list='';
   if(addSeg==='foods'){
-    const fs=sortedFoods().filter(f=>f.name.toLowerCase().includes(q));
+    const fs=(q?[...sortedFoods(),...S.foods.filter(f=>f.hidden)]:sortedFoods()).filter(f=>f.name.toLowerCase().includes(q));
     list=fs.length?fs.map(f=>`<button class="item" data-act="pickFood" data-id="${f.id}"><span>${esc(f.name)}</span><span class="mute small">${r0(f.kcal)} kcal/100 g</span></button>`).join('')
       :`<div class="empty">No foods yet${q?' with that name':''}. Add your own from the label.</div>`;
     list+=`<button class="btn ghost" style="margin-top:10px" data-act="newFood" data-back="1">＋ New food</button>`;
@@ -261,7 +261,7 @@ function sheetAdd(){
     <input placeholder="Search" value="${esc(addQ)}" data-input="addQ" id="addQ">
     <div class="seg" style="margin-top:10px"><button class="${addSeg==='foods'?'on':''}" data-act="addSeg" data-s="foods">My foods</button><button class="${addSeg==='meals'?'on':''}" data-act="addSeg" data-s="meals">Saved meals</button></div>
     <div class="card list" style="padding:4px 14px">${list}</div>
-    ${hid.length?`<div class="small mute" style="margin:6px 0 8px">Hidden calories · tap to add one portion</div>
+    ${hid.length?`<div class="small mute" style="margin:6px 0 8px">Hidden calories</div>
     <div>${hid.map(f=>`<button class="chip" style="background:var(--c-l)" data-act="quickHidden" data-id="${f.id}">${esc(f.name)} <span class="mute small">${esc(f.unitName)} · ${r0(f.kcal*f.unitG/100)}</span></button>`).join('')}</div>`:''}`);
 }
 let amtMode='g', amtVal='';
@@ -434,7 +434,7 @@ document.addEventListener('click',e=>{
     confirmAdd(){const n=num(amtVal);if(!(n>0)){toast('Enter an amount first');return}
       const f=picked,pu=amtMode==='g'?null:portions(f)[+amtMode],g=pu?n*pu.g:n,lbl=pu?`${fracLabel(n)} ${pu.name}`:`${n} g`;
       addEntry(f,g,lbl);closeSheet();render()},
-    quickHidden(){const f=S.foods.find(x=>x.id===id);addEntry(f,f.unitG,`1 ${f.unitName}`);toast(`${f.name} added`);closeSheet();render()},
+    quickHidden(){picked=S.foods.find(x=>x.id===id);amtMode=portions(picked).length?'0':'g';amtVal=portions(picked).length?'1':'';sheetAdd()},
     logMeal(){const m=S.meals.find(x=>x.id===id),before=totals(d.entries).p;
       m.items.forEach(i=>d.entries.push({...i,id:uid(),meal:addMeal}));save();
       if(before<S.settings.p&&totals(d.entries).p>=S.settings.p){confetti();toast('Protein goal hit! 💪')}
