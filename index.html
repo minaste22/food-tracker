@@ -121,6 +121,7 @@ function seed(){
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.foods)S=seed();
+if(!S.created)S.created=Date.now();
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 save();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
@@ -184,7 +185,11 @@ function weekStrip(){const ws=weekStart(parse(cur));let h='<div class="week">';
 let openMeals={};
 function viewToday(){
   const d=day(cur),T=totals(d.entries),s=S.settings,a=d.activity;
-  let h=`<div class="datebar"><button data-act="prevDay" aria-label="Previous day">‹</button>
+  const since=(Date.now()-(S.lastBackup||S.created))/864e5,snoozed=S.snooze&&S.snooze>Date.now();
+  let h=(since>=14&&!snoozed&&cur===todayKey())?`<div class="card" style="background:var(--c-l);border:0"><div style="font-weight:600">Time for a backup 💾</div>
+    <div class="small mute" style="margin:2px 0 10px">${S.lastBackup?`Last one was ${Math.floor(since)} days ago.`:"You haven't saved one yet."} Takes one tap.</div>
+    <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn sm" data-act="exportData">Back up now</button><button class="btn ghost sm" data-act="snoozeBackup">Later</button></div></div>`:'';
+  h+=`<div class="datebar"><button data-act="prevDay" aria-label="Previous day">‹</button>
     <h1 style="margin:0">${fmtDate(cur)}</h1>
     <button data-act="nextDay" aria-label="Next day" ${cur===todayKey()?'style="visibility:hidden"':''}>›</button></div>
   ${weekStrip()}
@@ -375,7 +380,7 @@ function sheetSettings(){
     <label class="f">Trip date</label><input id="sT" type="date" value="${s.trip}">
     <button class="btn" style="margin-top:12px" data-act="saveSettings">Save</button>
     <h2 style="font-size:15px;margin-top:22px">Backup</h2>
-    <p class="small mute" style="margin:4px 0 8px">Your data lives only on this phone. Make a backup every week or two and save it to Files.</p>
+    <p class="small mute" style="margin:4px 0 8px">Your data lives only on this phone. Save a backup to Files every 2 weeks (you'll get a reminder).${S.lastBackup?` Last backup: ${new Date(S.lastBackup).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}.`:''}</p>
     <button class="btn ghost" data-act="exportData">Save a backup</button>
     <label class="btn ghost" style="display:block;text-align:center;margin-top:8px">Restore from a backup<input type="file" accept=".json,application/json" id="importF" style="display:none"></label>`);
 }
@@ -455,8 +460,10 @@ document.addEventListener('click',e=>{
     saveSettings(){const n=x=>parseFloat(document.getElementById(x).value)||0;
       Object.assign(S.settings,{kcal:n('sK'),p:n('sP'),c:n('sC'),f:n('sF'),trip:document.getElementById('sT').value||S.settings.trip});save();toast('Saved');closeSheet();render()},
     async exportData(){const name=`food-backup-${todayKey()}.json`,blob=new Blob([JSON.stringify(S)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
-      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){}return}
-      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()},
+      const done=()=>{S.lastBackup=Date.now();save();toast('Backup saved');render()};
+      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});done()}catch(e){}return}
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();done()},
+    snoozeBackup(){S.snooze=Date.now()+864e5;save();render()},
   };
   acts[a]&&acts[a]();
 });
