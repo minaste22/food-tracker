@@ -143,6 +143,15 @@ if(!S.pavlakaGone){S.foods=S.foods.filter(f=>!f.name.startsWith('Slatka pavlaka'
 if(!S.v7){S.foods.forEach(f=>f.hidden=false);
   if(!S.foods.some(f=>f.name==='Greek yogurt 2% (Olympus)'))S.foods.push({id:uid(),name:'Greek yogurt 2% (Olympus)',kcal:70,p:9,c:4,f:2,unitName:'',unitG:0});
   S.v7=1;localStorage.setItem(KEY,JSON.stringify(S))}
+if(!S.v8){
+  const add=(name,kcal,p,c,f,sizes)=>{if(!S.foods.some(x=>x.name===name))S.foods.push({id:uid(),name,kcal,p,c,f,unitName:'',unitG:0,sizes:sizes||null})};
+  add('Corn cakes, sea salt (kukuruzne galete)',380,6.5,84,0.5);
+  add('Protein pudding salted caramel (Imlek)',80,10,6.6,1.4,[{name:'cup',g:200}]);
+  add('Gouda cheese (Maxi)',344,25,0.4,27);
+  add('Fresh cheese (sir sveži Ella)',74,13,4.2,0.5);
+  const b=S.foods.find(x=>x.name==='Butter');
+  if(b)Object.assign(b,{name:'Butter (Maxi)',kcal:746,p:0.7,c:0.7,f:82});else add('Butter (Maxi)',746,0.7,0.7,82,[{name:'10 g',g:10}]);
+  S.v8=1;localStorage.setItem(KEY,JSON.stringify(S))}
 const portions=f=>f.sizes&&f.sizes.length?f.sizes:(f.unitG?[{name:f.unitName,g:f.unitG}]:[]);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 save();
@@ -433,7 +442,7 @@ document.addEventListener('click',e=>{
     amtMode(){amtMode=el.dataset.m;amtVal=amtMode==='g'?'':'1';sheetAdd()},
     setQ(){amtVal=el.dataset.v;sheetAdd()},
     confirmAdd(){const n=num(amtVal);if(!(n>0)){toast('Enter an amount first');return}
-      const f=picked,pu=amtMode==='g'?null:portions(f)[+amtMode],g=pu?n*pu.g:n,lbl=pu?`${fracLabel(n)} ${pu.name}`:`${n} g`;
+      const f=picked,pu=amtMode==='g'?null:portions(f)[+amtMode],g=pu?n*pu.g:n,lbl=pu?(/^\d/.test(pu.name)?`${r1(n*pu.g)} g`:`${fracLabel(n)} ${pu.name}`):`${n} g`;
       addEntry(f,g,lbl);closeSheet();render()},
     quickHidden(){picked=S.foods.find(x=>x.id===id);amtMode=portions(picked).length?'0':'g';amtVal=portions(picked).length?'1':'';sheetAdd()},
     logMeal(){const m=S.meals.find(x=>x.id===id),before=totals(d.entries).p;
