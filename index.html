@@ -245,19 +245,18 @@ function sheetAdd(){
     ${hid.length?`<div class="small mute" style="margin:6px 0 8px">Hidden calories · tap to add one portion</div>
     <div>${hid.map(f=>`<button class="chip" style="background:var(--c-l)" data-act="quickHidden" data-id="${f.id}">${esc(f.name)} <span class="mute small">${esc(f.unitName)} · ${r0(f.kcal*f.unitG/100)}</span></button>`).join('')}</div>`:''}`);
 }
-let amtMode='g', amtVal='', amtW=1, amtF=0;
+let amtMode='g', amtVal='';
 const FRACS=[[0,'–'],[0.25,'¼'],[1/3,'⅓'],[0.5,'½'],[2/3,'⅔'],[0.75,'¾']];
 const num=v=>parseFloat(String(v).replace(',','.'));
-const fracLabel=(w,f)=>{const fl=(FRACS.find(x=>Math.abs(x[0]-f)<1e-6)||[0,''])[1];return (w?w:'')+(f?fl:'')||'0'};
+const fracLabel=n=>{const w=Math.floor(n),f=n-w,m=FRACS.find(x=>x[0]&&Math.abs(x[0]-f)<0.01);return m?(w?w:'')+m[1]:String(Math.round(n*100)/100)};
+const QUICK=[[0.25,'¼'],[0.5,'½'],[0.75,'¾'],[1,'1'],[1.5,'1½'],[2,'2']];
 function sheetAmount(label){
-  const f=picked, n=amtMode==='u'?amtW+amtF:(num(amtVal)||0), g=amtMode==='u'?n*f.unitG:n, m=calc(f,g);
+  const f=picked, n=num(amtVal)||0, g=amtMode==='u'?n*f.unitG:n, m=calc(f,g);
   openSheet(`<div class="row" style="margin-bottom:10px"><button class="add" data-act="unpick">‹ Back</button><button class="x" data-act="close">×</button></div>
     <h2>${esc(f.name)}</h2><div class="small mute" style="margin-bottom:12px">per 100 g: ${r0(f.kcal)} kcal · P ${r1(f.p)} · C ${r1(f.c)} · F ${r1(f.f)}</div>
     ${f.unitG?`<div class="seg"><button class="${amtMode==='g'?'on':''}" data-act="amtMode" data-m="g">Grams</button><button class="${amtMode==='u'?'on':''}" data-act="amtMode" data-m="u">${esc(f.unitName)} (${f.unitG} g)</button></div>`:''}
-    ${amtMode==='u'?`<div class="card" style="padding:12px 14px"><div class="row"><span class="mute small">How many</span><b style="font-size:22px">${fracLabel(amtW,amtF)} ${esc(f.unitName)}</b></div>
-      <div style="margin-top:10px">${[0,1,2,3,4,5].map(w=>`<button class="chip ${w===amtW?'on':''}" style="min-width:42px;justify-content:center" data-act="setW" data-v="${w}">${w}</button>`).join('')}</div>
-      <div>${FRACS.map(([v,l])=>`<button class="chip ${Math.abs(v-amtF)<1e-6?'on':''}" style="min-width:42px;justify-content:center;font-size:17px" data-act="setF" data-v="${v}">${l}</button>`).join('')}</div></div>`
-    :`<input type="text" inputmode="decimal" placeholder="Grams" value="${esc(amtVal)}" data-input="amt" id="amt">`}
+    <input type="text" inputmode="decimal" placeholder="${amtMode==='u'?'How many (e.g. 1,5)':'Grams'}" value="${esc(amtVal)}" data-input="amt" id="amt">
+    ${amtMode==='u'?`<div style="margin-top:10px">${QUICK.map(([v,l])=>`<button class="chip ${num(amtVal)===v?'on':''}" style="min-width:46px;justify-content:center;font-size:16px" data-act="setQ" data-v="${v}">${l}</button>`).join('')}</div>`:''}
     <div class="grid4" style="margin:14px 0">
       <div class="stat" style="background:var(--kcal-l);border:0"><div class="small">kcal</div><b>${r0(m.kcal)}</b></div>
       <div class="stat" style="background:var(--p-l);border:0"><div class="small">Protein</div><b>${r1(m.p)}</b></div>
@@ -407,13 +406,12 @@ document.addEventListener('click',e=>{
     nextDay(){const x=parse(cur);x.setDate(x.getDate()+1);cur=dkey(x);render()},
     openAdd(){addMeal=el.dataset.meal;addQ='';addSeg='foods';picked=null;sheetAdd()},
     addSeg(){addSeg=el.dataset.s;sheetAdd()},
-    pickFood(){picked=S.foods.find(f=>f.id===id);amtMode=picked.unitG?'u':'g';amtVal='';amtW=1;amtF=0;sheetAdd();setTimeout(()=>document.getElementById('amt')?.focus(),50)},
+    pickFood(){picked=S.foods.find(f=>f.id===id);amtMode=picked.unitG?'u':'g';amtVal='';sheetAdd();setTimeout(()=>document.getElementById('amt')?.focus(),50)},
     unpick(){picked=null;sheetAdd()},
-    amtMode(){amtMode=el.dataset.m;amtVal='';amtW=1;amtF=0;sheetAdd()},
-    setW(){amtW=+el.dataset.v;sheetAdd()},
-    setF(){amtF=+el.dataset.v;sheetAdd()},
-    confirmAdd(){const n=amtMode==='u'?amtW+amtF:num(amtVal);if(!(n>0)){toast('Enter an amount first');return}
-      const f=picked,g=amtMode==='u'?n*f.unitG:n,lbl=amtMode==='u'?`${fracLabel(amtW,amtF)} ${f.unitName}`:`${n} g`;
+    amtMode(){amtMode=el.dataset.m;amtVal='';sheetAdd()},
+    setQ(){amtVal=el.dataset.v;sheetAdd()},
+    confirmAdd(){const n=num(amtVal);if(!(n>0)){toast('Enter an amount first');return}
+      const f=picked,g=amtMode==='u'?n*f.unitG:n,lbl=amtMode==='u'?`${fracLabel(n)} ${f.unitName}`:`${n} g`;
       addEntry(f,g,lbl);closeSheet();render()},
     quickHidden(){const f=S.foods.find(x=>x.id===id);addEntry(f,f.unitG,`1 ${f.unitName}`);toast(`${f.name} added`);closeSheet();render()},
     logMeal(){const m=S.meals.find(x=>x.id===id),before=totals(d.entries).p;
@@ -442,7 +440,7 @@ document.addEventListener('click',e=>{
       if(data.unitName&&!data.unitG){toast('Add grams for the piece/spoon');return}
       let f;if(id){f=S.foods.find(x=>x.id===id);Object.assign(f,data)}else{f={id:uid(),...data};S.foods.push(f)}
       save();toast('Saved');
-      if(backToAdd&&!f.hidden){picked=f;amtMode=f.unitG?'u':'g';amtVal='';amtW=1;amtF=0;sheetAdd()}else{closeSheet();render()}},
+      if(backToAdd&&!f.hidden){picked=f;amtMode=f.unitG?'u':'g';amtVal='';sheetAdd()}else{closeSheet();render()}},
     delFood(){S.foods=S.foods.filter(f=>f.id!==id);save();closeSheet();render()},
     editMeal(){const m=S.meals.find(x=>x.id===id);draftMeal=m?JSON.parse(JSON.stringify(m)):{id:'',name:'',items:[]};sheetMeal()},
     addItem(){const f=S.foods.find(x=>x.id===document.getElementById('mFood').value),g=num(document.getElementById('mG').value);
