@@ -226,6 +226,17 @@ function macroBar(lbl,v,t,col,light){
   return `<div class="macro"><div class="lbl"><span>${lbl}</span><span class="mute">${r0(v)} / ${t} g</span></div>
     <div class="bar" style="background:${light}"><i style="width:${pct}%;background:${col}"></i></div></div>`;
 }
+const hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const dur=ms=>{const m=Math.round(ms/6e4),h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
+function stamp(){if(cur===todayKey())return Date.now();const d=parse(cur),n=new Date();d.setHours(n.getHours(),n.getMinutes());return +d}
+function atTime(dk,v){const[h,m]=v.split(':').map(Number),d=parse(dk);d.setHours(h,m,0,0);return +d}
+function events(dk){const d=S.days[dk];if(!d)return[];const ev=[];
+  for(const k of ['breakfast','lunch','dinner']){const es=d.entries.filter(e=>e.meal===k&&e.t);if(es.length)ev.push({meal:k,t:Math.min(...es.map(e=>e.t)),entries:d.entries.filter(e=>e.meal===k)})}
+  const sn=d.entries.filter(e=>e.meal==='snacks'&&e.t).sort((a,b)=>a.t-b.t);let g=null;
+  sn.forEach(e=>{if(g&&e.t-g.t<=30*6e4)g.entries.push(e);else{g={meal:'snacks',t:e.t,entries:[e]};ev.push(g)}});
+  ev.sort((a,b)=>a.t-b.t);
+  (d.hungry||[]).slice().sort((a,b)=>a-b).forEach(h=>{const e=ev.filter(x=>x.t<=h).pop();if(e&&e.full==null){e.full=h-e.t}});
+  return ev}
 function streak(){let n=0;const x=new Date();const has=k=>S.days[k]&&S.days[k].entries.length;
   if(!has(dkey(x)))x.setDate(x.getDate()-1);while(has(dkey(x))){n++;x.setDate(x.getDate()-1)}return n}
 function weekStrip(){const ws=weekStart(parse(cur));let h='<div class="week">';
@@ -246,13 +257,19 @@ function viewToday(){
   <div class="card"><div class="hero">${ring(T.kcal,s.kcal)}
     <div style="flex:1">${macroBar('Protein',T.p,s.p,'var(--p)','var(--p-l)')}${macroBar('Carbs',T.c,s.c,'var(--c)','var(--c-l)')}${macroBar('Fat',T.f,s.f,'var(--f)','var(--f-l)')}</div></div>
     <div class="small mute" style="margin-top:8px;text-align:center">${r0(T.kcal)} eaten of ${s.kcal} kcal ${T.p>=s.p?'· <b style="color:var(--p)">protein goal hit ✓</b>':''}</div></div>`;
+  const EV=events(cur),hung=(d.hungry||[]).slice().sort((x,y)=>x-y);
+  if(d.entries.some(e=>e.t)&&cur===todayKey())h+=`<button class="btn" style="background:var(--p);color:#fff;margin-bottom:${hung.length?8:12}px" data-act="hungry">😋 I'm hungry</button>`;
+  if(hung.length)h+=`<div style="margin-bottom:8px">${hung.map((t,i)=>`<span class="chip" style="background:var(--p-l);color:var(--p)"><button data-act="editHungry" data-i="${i}">Hungry ${hm(t)}</button><button class="x" style="color:var(--p);font-size:16px" aria-label="Remove" data-act="rmHungry" data-i="${i}">×</button></span>`).join('')}</div>`;
   for(const[k,l,col]of MEALS){
+    const mev=EV.filter(e=>e.meal===k);
+    const tline=mev.length?`<div class="small mute" style="margin-top:2px">🕐 ${mev.map(e=>k==='snacks'?`<span>${hm(e.t)}</span>${e.full!=null?` <span style="color:var(--f);font-weight:600">· full ${dur(e.full)}</span>`:''}`:`<button class="mute" style="text-decoration:underline dotted" data-act="editMealTime" data-meal="${k}">${hm(e.t)}</button>${e.full!=null?` · <span style="color:var(--f);font-weight:600">kept you full ${dur(e.full)}</span>`:''}`).join(' &nbsp;·&nbsp; ')}</div>`:'';
     const es=d.entries.filter(e=>e.meal===k),t=totals(es),op=openMeals[k];
     h+=`<div class="card meal"><button class="row" style="width:100%;text-align:left" data-act="toggleMeal" data-meal="${k}"><span><h2><span class="dot" style="background:${col}"></span>${l}</h2>
       ${es.length&&!op?`<span class="small mute">${esc(es[0].name)}${es.length>1?` and ${es.length-1} more`:''}</span>`:''}</span>
       <span class="mute small" style="text-align:right">${es.length?r0(t.kcal)+' kcal<br>'+(op?'▴':'▾'):''}</span></button>
+      ${tline}
       <div style="margin-top:6px">${(op?es:[]).map(e=>`<button class="entry" style="width:100%;text-align:left" data-act="editEntry" data-id="${e.id}">
-        <span>${esc(e.name)} <span class="mute small">· ${esc(e.amt)}</span></span><span class="mute">${r0(e.kcal)}</span></button>`).join('')}</div>
+        <span>${esc(e.name)} <span class="mute small">· ${esc(e.amt)}${k==='snacks'&&e.t?' · '+hm(e.t):''}</span></span><span class="mute">${r0(e.kcal)}</span></button>`).join('')}</div>
       <div class="row" style="margin-top:8px"><button class="add" data-act="openAdd" data-meal="${k}">＋ Log</button>
       ${es.length>1&&op?`<button class="small mute" data-act="saveMealFromDay" data-meal="${k}">Save as meal</button>`:''}</div></div>`;
   }
@@ -316,7 +333,7 @@ function sheetAmount(label){
 }
 function addEntry(f,g,amtLabel){
   const d=day(cur),before=totals(d.entries).p,m=calc(f,g);
-  d.entries.push({id:uid(),meal:addMeal,foodId:f.id,name:f.name,g,amt:amtLabel,...m});
+  d.entries.push({id:uid(),meal:addMeal,foodId:f.id,name:f.name,g,amt:amtLabel,...m,t:stamp()});
   save();const after=totals(d.entries).p;
   if(before<S.settings.p&&after>=S.settings.p){confetti();toast('Protein goal hit! 💪')}
 }
@@ -419,6 +436,9 @@ function viewProgress(){
     <div class="stat"><div class="small mute">This week avg</div><div class="v">${thisW.avg?r1(thisW.avg)+' kg':'–'}</div>${diff!==null?`<div class="small" style="color:${diff<=0?'var(--f)':'var(--p)'}">${diff<=0?'▼':'▲'} ${Math.abs(r1(diff))} kg vs last week</div>`:''}</div>
     <div class="stat"><div class="small mute">Avg calories</div><div class="v">${logged.length?r0(avgK):'–'}</div><div class="small mute">${logged.length} day${logged.length===1?"":"s"} logged</div></div></div>
   <div class="card"><h2>Weekly average weight</h2>${chart}</div>
+  ${(()=>{const rows=[];for(let i=0;i<30;i++){const x=new Date();x.setDate(x.getDate()-i);const k=dkey(x);const b=events(k).find(e=>e.meal==='breakfast'&&e.full!=null);if(b){const t=totals(b.entries);rows.push({k,full:b.full,names:b.entries.map(e=>e.name.replace(/ \(.*\)/,'')).join(', '),kcal:t.kcal,p:t.p})}}
+    rows.sort((a,b)=>b.full-a.full);const avg=rows.length?rows.reduce((a,r)=>a+r.full,0)/rows.length:0;
+    return `<div class="card"><h2>How long breakfast kept you full</h2>${rows.length?`<div class="small mute" style="margin:2px 0 6px">Average ${dur(avg)} · last 30 days</div>`+rows.slice(0,10).map(r=>`<div class="entry" style="align-items:flex-start"><span style="flex:1;padding-right:8px">${esc(r.names)}<br><span class="small mute">${r0(r.kcal)} kcal · <span style="color:var(--p)">${r0(r.p)} g protein</span> · ${fmtDate(r.k)}</span></span><b style="color:var(--f);white-space:nowrap">${dur(r.full)}</b></div>`).join(''):'<div class="empty">Log breakfast, then tap "I\'m hungry" when hunger comes back. Your results show up here.</div>'}</div>`})()}
   <div class="card"><h2 style="margin-bottom:4px">This week</h2>
     <div class="entry"><span>Protein goal hit</span><b style="color:var(--p)">${pHit} / ${logged.length||0}</b></div>
     <div class="entry"><span>Avg steps</span><b>${steps.length?r0(steps.reduce((a,b)=>a+b)/steps.length).toLocaleString('en-GB'):'–'}</b></div>
@@ -455,6 +475,16 @@ document.addEventListener('click',e=>{
     foodFilter(){foodFilter=el.dataset.t;render()},
     toggleCart(){const f=S.foods.find(x=>x.id===id),i=S.list.findIndex(x=>x.name===f.name&&!x.done);if(i>=0){S.list.splice(i,1);save();render()}else{S.list.push({id:uid(),name:f.name,done:false});save();render()}},
     cartFood(){const f=S.foods.find(x=>x.id===id);if(S.list.some(i=>i.name===f.name&&!i.done)){toast('Already on your list');return}S.list.push({id:uid(),name:f.name,done:false});save();toast(`${f.name} → shopping list`);render()},
+    hungry(){(d.hungry=d.hungry||[]).push(Date.now());save();toast('Noted 😋');render()},
+    rmHungry(){const hs=(d.hungry||[]).slice().sort((a,b)=>a-b);hs.splice(+el.dataset.i,1);d.hungry=hs;save();render()},
+    editHungry(){const hs=(d.hungry||[]).slice().sort((a,b)=>a-b),i=+el.dataset.i;
+      openSheet(`<div class="row"><h2>Hungry at</h2><button class="x" data-act="close">×</button></div><input id="hT" type="time" value="${hm(hs[i])}" style="margin-top:10px">
+      <button class="btn" style="margin-top:12px" data-act="saveHungry" data-i="${i}">Save</button>`)},
+    saveHungry(){const hs=(d.hungry||[]).slice().sort((a,b)=>a-b),v=document.getElementById('hT').value;if(v){hs[+el.dataset.i]=atTime(cur,v);d.hungry=hs;save()}closeSheet();render()},
+    editMealTime(){const k=el.dataset.meal,e=events(cur).find(x=>x.meal===k);
+      openSheet(`<div class="row"><h2>${MEALS.find(m=>m[0]===k)[1]} time</h2><button class="x" data-act="close">×</button></div><input id="mT" type="time" value="${e?hm(e.t):''}" style="margin-top:10px">
+      <button class="btn" style="margin-top:12px" data-act="saveMealTime" data-meal="${k}">Save</button>`)},
+    saveMealTime(){const v=document.getElementById('mT').value,k=el.dataset.meal;if(v){const t=atTime(cur,v);d.entries.filter(e=>e.meal===k).forEach(e=>e.t=t);save()}closeSheet();render()},
     setMeal(){addMeal=el.dataset.m;sheetAdd()},
     goDay(){cur=el.dataset.k;render()},
     toggleMeal(){const k=el.dataset.meal;openMeals[k]=!openMeals[k];render()},
@@ -472,17 +502,18 @@ document.addEventListener('click',e=>{
       addEntry(f,g,lbl);closeSheet();render()},
     quickHidden(){picked=S.foods.find(x=>x.id===id);amtMode=portions(picked).length?'0':'g';amtVal=portions(picked).length?'1':'';sheetAdd()},
     logMeal(){const m=S.meals.find(x=>x.id===id),before=totals(d.entries).p;
-      m.items.forEach(i=>d.entries.push({...i,id:uid(),meal:addMeal}));save();
+      {const t=stamp();m.items.forEach(i=>d.entries.push({...i,id:uid(),meal:addMeal,t}))}save();
       if(before<S.settings.p&&totals(d.entries).p>=S.settings.p){confetti();toast('Protein goal hit! 💪')}
       closeSheet();render()},
     editEntry(){const en=d.entries.find(x=>x.id===id);
       openSheet(`<div class="row"><h2>${esc(en.name)}</h2><button class="x" data-act="close">×</button></div>
         <p class="mute small">${esc(en.amt)} · ${r0(en.kcal)} kcal · P ${r1(en.p)} · C ${r1(en.c)} · F ${r1(en.f)}</p>
         <label class="f">Change grams</label><input id="eG" type="text" inputmode="decimal" value="${r1(en.g)}">
+        <label class="f">Time eaten</label><input id="eT" type="time" value="${en.t?hm(en.t):''}">
         <button class="btn" style="margin-top:12px" data-act="saveEntry" data-id="${id}">Save</button>
         <button class="btn ghost" style="margin-top:8px;color:#A32D2D" data-act="delEntry" data-id="${id}">Remove</button>`)},
     saveEntry(){const en=d.entries.find(x=>x.id===id),g=num(document.getElementById('eG').value);if(!(g>0))return;
-      const k=g/en.g;['kcal','p','c','f'].forEach(x=>en[x]*=k);en.g=g;en.amt=`${r1(g)} g`;save();closeSheet();render()},
+      const k=g/en.g;if(Math.abs(g-en.g)>0.01){['kcal','p','c','f'].forEach(x=>en[x]*=k);en.g=g;en.amt=`${r1(g)} g`}const tv=document.getElementById('eT').value;if(tv)en.t=atTime(cur,tv);save();closeSheet();render()},
     delEntry(){d.entries=d.entries.filter(x=>x.id!==id);save();closeSheet();render()},
     saveMealFromDay(){const es=d.entries.filter(x=>x.meal===el.dataset.meal);
       draftMeal={id:'',name:'',items:es.map(({id,meal,...r})=>r)};sheetMeal()},
