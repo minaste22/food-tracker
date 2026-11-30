@@ -158,6 +158,18 @@ function spoonize(f){
   const tb=one.name.toLowerCase()==='tbsp'?one.g:one.g*3;
   f.sizes=[{name:'tsp',g:Math.round(tb/3*10)/10},{name:'tbsp',g:tb}];f.unitName='';f.unitG=0}
 if(!S.v9){S.foods.forEach(spoonize);S.v9=1;localStorage.setItem(KEY,JSON.stringify(S))}
+const TAGS=[['breakfast','Breakfast','#EF9F27'],['lunch','Lunch','#1D9E75'],['dinner','Dinner','#7F77DD'],['snack','Snack','#D4537E'],['protein','Protein','#D4537E'],['carbs','Carbs','#EF9F27'],['veg','Veg','#1D9E75'],['fruit','Fruit','#97C459'],['fats','Fats','#85B7EB']];
+if(!S.v10){
+  const R=[['breakfast',/olympus|^egg|toast|tost|\bham\b|šunk|sunk/i],
+   ['protein',/^egg|chicken|salmon|beef|greek yogurt|fresh cheese|protein pudding|gouda|\bham\b|šunk|sunk/i],
+   ['fruit',/^(banana|apple|pear|orange|kiwi|grapes|strawberries|blueberries)/i],
+   ['veg',/^(broccoli|carrot|cucumber|bell pepper|tomato|cherry tomatoes|onion|garlic|spinach|lettuce|zucchini|mushrooms)/i],
+   ['carbs',/^(potato|sweet potato)|corn cakes|toast|tost/i],
+   ['fats',/olive oil|butter|avocado|sesame oil|mayonnaise|gouda/i],
+   ['snack',/protein pudding|corn cakes/i]];
+  S.foods.forEach(f=>{if(!f.tags||!f.tags.length)f.tags=R.filter(([t,re])=>re.test(f.name)).map(([t])=>t)});
+  S.v10=1;localStorage.setItem(KEY,JSON.stringify(S))}
+const mealTag={breakfast:'breakfast',lunch:'lunch',dinner:'dinner',snacks:'snack'};
 const portions=f=>f.sizes&&f.sizes.length?f.sizes:(f.unitG?[{name:f.unitName,g:f.unitG}]:[]);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 save();
@@ -188,7 +200,7 @@ const ICON={
  progress:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l5-6 4 3 7-9"/></svg>'};
 
 /* ---------- state ---------- */
-let tab='today', cur=todayKey(), foodsSeg='foods';
+let tab='today', cur=todayKey(), foodsSeg='foods', foodFilter='all';
 
 function render(){
   document.getElementById('tabs').innerHTML=[['today','Today'],['foods','My foods'],['groceries','Groceries'],['progress','Progress']]
@@ -256,7 +268,8 @@ function openSheet(html){document.getElementById('sheet').innerHTML=`<div class=
 function closeSheet(){document.getElementById('sheet').innerHTML='';picked=null}
 function sortedFoods(){
   const uses={};Object.values(S.days).forEach(d=>d.entries.forEach(e=>{if(e.foodId)uses[e.foodId]=(uses[e.foodId]||0)+1}));
-  return S.foods.filter(f=>!f.hidden).sort((a,b)=>(uses[b.id]||0)-(uses[a.id]||0)||a.name.localeCompare(b.name));
+  const mt=mealTag[addMeal],tg=f=>f.tags&&f.tags.includes(mt)?1:0;
+  return S.foods.filter(f=>!f.hidden).sort((a,b)=>tg(b)-tg(a)||(uses[b.id]||0)-(uses[a.id]||0)||a.name.localeCompare(b.name));
 }
 function sheetAdd(){
   const label=MEALS.find(m=>m[0]===addMeal)[1];
@@ -265,7 +278,7 @@ function sheetAdd(){
   let list='';
   if(addSeg==='foods'){
     const fs=sortedFoods().filter(f=>f.name.toLowerCase().includes(q));
-    list=fs.length?fs.map(f=>`<button class="item" data-act="pickFood" data-id="${f.id}"><span>${esc(f.name)}</span><span class="mute small">${r0(f.kcal)} kcal/100 g</span></button>`).join('')
+    list=fs.length?fs.map(f=>`<button class="item" data-act="pickFood" data-id="${f.id}"><span>${f.tags&&f.tags.includes(mealTag[addMeal])?'<span class="dot" style="background:'+MEALS.find(m=>m[0]===addMeal)[2]+';margin-right:6px"></span>':''}${esc(f.name)}</span><span class="mute small">${r0(f.kcal)} kcal/100 g</span></button>`).join('')
       :`<div class="empty">Nothing called "${esc(addQ)}" yet.</div>`;
     if(q&&!fs.length)list+=`<button class="btn" style="margin:4px 0 10px" data-act="newFood" data-back="1" data-name="${esc(addQ)}">＋ Add "${esc(addQ)}" as new food</button>`;
   }else{
@@ -314,17 +327,16 @@ function viewFoods(){
     h+=`<div class="card list" style="padding:4px 14px">${S.meals.length?S.meals.map(m=>{const t=totals(m.items);return`<button class="item" data-act="editMeal" data-id="${m.id}"><span>${esc(m.name)}<br><span class="small mute">${m.items.map(i=>esc(i.name)).join(', ')}</span></span><span class="mute small">${r0(t.kcal)} kcal<br>${r0(t.p)} g P</span></button>`}).join(''):'<div class="empty">Build your own meals here, or log foods on Today and tap "Save as meal".</div>'}</div>
       <button class="btn" data-act="editMeal" data-id="">＋ New meal</button>`;
   }else{
-    const hid=foodsSeg==='hidden', fs=S.foods.filter(f=>!!f.hidden===hid).sort((a,b)=>a.name.localeCompare(b.name));
-    h+=`${hid?'<p class="small mute" style="margin-top:0">The sneaky extras: oils, sauces, sweeteners. They show as quick-add chips when you log food.</p>':''}
-      <button class="btn" style="margin-bottom:12px" data-act="newFood">＋ New food</button>
-      <div class="card list" style="padding:4px 14px">${fs.length?fs.map(f=>`<button class="item" data-act="editFood" data-id="${f.id}"><span>${esc(f.name)}${portions(f).length?`<br><span class="small mute">${portions(f).map(u=>`${esc(u.name)} ${u.g} g`).join(' · ')}</span>`:''}</span><span class="small" style="text-align:right">${r0(f.kcal)} kcal<br><span style="color:var(--p)">${r1(f.p)}P</span> <span style="color:var(--c)">${r1(f.c)}C</span> <span style="color:var(--f)">${r1(f.f)}F</span></span></button>`).join(''):'<div class="empty">Add your foods from their labels (values per 100 g).</div>'}</div>
-`;
+    const fs=S.foods.filter(f=>foodFilter==='all'||(f.tags||[]).includes(foodFilter)).sort((a,b)=>a.name.localeCompare(b.name));
+    h+=`<button class="btn" style="margin-bottom:12px" data-act="newFood">＋ New food</button>
+      <div style="overflow-x:auto;white-space:nowrap;margin:0 -16px 4px;padding:0 16px">${[['all','All','#2C2C2A'],...TAGS].map(([k,l,c])=>`<button class="chip" style="${foodFilter===k?`background:${c};color:#fff`:''}" data-act="foodFilter" data-t="${k}">${l}</button>`).join('')}</div>
+      <div class="card" style="padding:4px 14px">${fs.length?fs.map(f=>`<div class="row" style="border-top:1px solid var(--line);gap:6px"><button class="item" style="flex:1;border:0;display:flex;justify-content:space-between;padding:11px 0;text-align:left" data-act="editFood" data-id="${f.id}"><span>${esc(f.name)}${portions(f).length?`<br><span class="small mute">${portions(f).map(u=>`${esc(u.name)} ${u.g} g`).join(' · ')}</span>`:''}</span><span class="small" style="text-align:right">${r0(f.kcal)} kcal<br><span style="color:var(--p)">${r1(f.p)}P</span> <span style="color:var(--c)">${r1(f.c)}C</span> <span style="color:var(--f)">${r1(f.f)}F</span></span></button><button class="x" style="font-size:18px;padding:8px" aria-label="Add to shopping list" data-act="cartFood" data-id="${f.id}">🛒</button></div>`).join(''):'<div class="empty">No foods with this tag yet. Tag foods in their edit screen.</div>'}</div>`;
   }
   return h;
 }
-let backToAdd=false;
-function sheetFood(f){
-  const isNew=!f.id;
+let backToAdd=false, draftTags=[], draftFood=null;
+function sheetFood(f,keepTags){
+  const isNew=!f.id;draftFood=f;if(!keepTags)draftTags=[...(f.tags||[])];
   openSheet(`<div class="row" style="margin-bottom:6px"><h2>${isNew?'New food':'Edit food'}</h2><button class="x" data-act="close">×</button></div>
     <p class="small mute" style="margin:0">Copy from the label, per 100 g.</p>
     <label class="f">Name</label><input id="fName" value="${esc(f.name||'')}" placeholder="Greek yogurt 2%">
@@ -335,7 +347,9 @@ function sheetFood(f){
     ${f.sizes&&f.sizes.length?`<p class="small mute" style="margin:12px 0 0">Sizes: ${f.sizes.map(u=>esc(u.name)+' '+u.g+' g').join(' · ')}. Filling in the piece below replaces them.</p>`:''}
     <label class="f">Optional: a piece or spoon (e.g. "slice" = 30 g, or "tbsp" = 14 g — tsp gets added automatically)</label>
     <div class="grid2"><input id="fU" value="${esc(f.unitName||'')}" placeholder="slice"><input id="fUG" type="text" inputmode="decimal" value="${f.unitG||''}" placeholder="grams"></div>
-    <div style="height:14px"></div>
+    <label class="f">Tags (optional)</label>
+    <div>${TAGS.map(([k,l,c])=>`<button class="chip" style="${draftTags.includes(k)?`background:${c};color:#fff`:''}" data-act="toggleTag" data-t="${k}">${l}</button>`).join('')}</div>
+    <div style="height:8px"></div>
     <button class="btn" data-act="saveFood" data-id="${f.id||''}">Save</button>
     ${isNew?'':`<button class="btn ghost" style="margin-top:8px;color:#A32D2D" data-act="delFood" data-id="${f.id}">Delete</button>`}`);
 }
@@ -356,19 +370,17 @@ function sheetMeal(){
 /* ---------- groceries ---------- */
 let gEdit=false;
 function viewGroceries(){
-  let h=`<div class="row"><h1>Groceries I like</h1><button class="btn ghost sm" data-act="gEdit">${gEdit?'Done':'Edit'}</button></div>
-  <p class="small mute" style="margin-top:-6px">Tap anything to put it on your shopping list.</p>
-  <div class="card"><div class="grid2" style="grid-template-columns:1.4fr 1fr"><input id="gName" placeholder="Add a grocery"><select id="gCat">${CATS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
-  <button class="btn" style="margin-top:8px" data-act="addGrocery">Add</button></div>`;
-  for(const[k,l,col]of CATS){
-    const items=S.groceries.filter(g=>g.cat===k);if(!items.length)continue;
-    h+=`<div class="cat"><h2><span class="dot" style="background:${col}"></span>${l}</h2><div>${items.map(g=>`<button class="chip" style="background:${col}22" data-act="${gEdit?'delGrocery':'toList'}" data-id="${g.id}">${esc(g.name)}${gEdit?' ×':''}</button>`).join('')}</div></div>`;
+  let h=`<h1>Groceries</h1><p class="small mute" style="margin-top:-6px">Your foods by tag. Tap one to put it on the shopping list.</p>`;
+  const onList=n=>S.list.some(i=>i.name===n&&!i.done);
+  for(const k of ['protein','carbs','veg','fruit','fats','snack']){const[,l,col]=TAGS.find(t=>t[0]===k);
+    const items=S.foods.filter(f=>(f.tags||[]).includes(k)).sort((a,b)=>a.name.localeCompare(b.name));if(!items.length)continue;
+    h+=`<div class="cat"><h2><span class="dot" style="background:${col}"></span>${l}</h2><div>${items.map(f=>`<button class="chip" style="background:${onList(f.name)?col:col+'22'};${onList(f.name)?'color:#fff':''}" data-act="toggleCart" data-id="${f.id}">${esc(f.name)}${onList(f.name)?' ✓':''}</button>`).join('')}</div></div>`;
   }
-  if(!S.groceries.length)h+='<div class="empty">Add the groceries you like but forget about. They\'ll sit here as your inspiration board.</div>';
+  if(S.groceries.length)h+=`<div class="cat"><div class="row"><h2><span class="dot" style="background:#B4B2A9"></span>Other</h2><button class="small mute" data-act="gEdit">${gEdit?'Done':'Edit'}</button></div><div>${S.groceries.map(g=>`<button class="chip" data-act="${gEdit?'delGrocery':'toList'}" data-id="${g.id}">${esc(g.name)}${gEdit?' ×':''}</button>`).join('')}</div></div>`;
   const open=S.list.filter(i=>!i.done).length;
   h+=`<div class="row" style="margin-top:18px"><h2>Shopping list ${S.list.length?`<span class="pill" style="background:var(--f-l);color:var(--f)">${open}</span>`:''}</h2>
     ${S.list.some(i=>i.done)?'<button class="small mute" data-act="clearDone">Clear ticked</button>':''}</div>
-  <div class="card" style="margin-top:8px">${S.list.length?S.list.map(i=>`<div class="check"><button class="box ${i.done?'on':''}" data-act="tick" data-id="${i.id}">${i.done?'✓':''}</button><span class="${i.done?'done':''}" style="flex:1">${esc(i.name)}</span><button class="x" data-act="rmList" data-id="${i.id}">×</button></div>`).join(''):'<div class="empty">Empty. Tap groceries above to add them.</div>'}
+  <div class="card" style="margin-top:8px">${S.list.length?S.list.map(i=>`<div class="check"><button class="box ${i.done?'on':''}" data-act="tick" data-id="${i.id}">${i.done?'✓':''}</button><span class="${i.done?'done':''}" style="flex:1">${esc(i.name)}</span><button class="x" data-act="rmList" data-id="${i.id}">×</button></div>`).join(''):'<div class="empty">Empty. Tap foods above to add them.</div>'}
   <div class="row" style="margin-top:8px"><input id="lName" placeholder="Something else"><button class="btn sm" data-act="addList">Add</button></div></div>`;
   return h;
 }
@@ -436,6 +448,12 @@ document.addEventListener('click',e=>{
   if(a==='closeBg'){if(e.target===el)closeSheet();return}
   const acts={
     close:closeSheet,
+    toggleTag(){const t=el.dataset.t,i=draftTags.indexOf(t);i<0?draftTags.push(t):draftTags.splice(i,1);
+      const keep={};['fName','fK','fP','fC','fF','fU','fUG'].forEach(x=>keep[x]=document.getElementById(x).value);
+      sheetFood(draftFood,true);Object.entries(keep).forEach(([x,v])=>document.getElementById(x).value=v)},
+    foodFilter(){foodFilter=el.dataset.t;render()},
+    toggleCart(){const f=S.foods.find(x=>x.id===id),i=S.list.findIndex(x=>x.name===f.name&&!x.done);if(i>=0){S.list.splice(i,1);save();render()}else{S.list.push({id:uid(),name:f.name,done:false});save();render()}},
+    cartFood(){const f=S.foods.find(x=>x.id===id);if(S.list.some(i=>i.name===f.name&&!i.done)){toast('Already on your list');return}S.list.push({id:uid(),name:f.name,done:false});save();toast(`${f.name} → shopping list`);render()},
     setMeal(){addMeal=el.dataset.m;sheetAdd()},
     goDay(){cur=el.dataset.k;render()},
     toggleMeal(){const k=el.dataset.meal;openMeals[k]=!openMeals[k];render()},
@@ -474,7 +492,7 @@ document.addEventListener('click',e=>{
     editFood(){backToAdd=false;sheetFood(S.foods.find(f=>f.id===id))},
     saveFood(){const v=x=>document.getElementById(x).value,num=x=>parseFloat(v(x).replace(',','.'))||0;
       if(!v('fName').trim()){toast('Give it a name');return}
-      const data={name:v('fName').trim(),kcal:num('fK'),p:num('fP'),c:num('fC'),f:num('fF'),unitName:v('fU').trim(),unitG:num('fUG'),hidden:false};
+      const data={name:v('fName').trim(),kcal:num('fK'),p:num('fP'),c:num('fC'),f:num('fF'),unitName:v('fU').trim(),unitG:num('fUG'),hidden:false,tags:[...draftTags]};
       if(data.unitName&&!data.unitG){toast('Add grams for the piece/spoon');return}
       let f;if(id){f=S.foods.find(x=>x.id===id);if(data.unitG)data.sizes=null;Object.assign(f,data)}else{f={id:uid(),...data};S.foods.push(f)}
       spoonize(f);
