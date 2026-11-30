@@ -169,6 +169,7 @@ if(!S.v10){
    ['snack',/protein pudding|corn cakes/i]];
   S.foods.forEach(f=>{if(!f.tags||!f.tags.length)f.tags=R.filter(([t,re])=>re.test(f.name)).map(([t])=>t)});
   S.v10=1;localStorage.setItem(KEY,JSON.stringify(S))}
+if(!S.v11){if(!S.foods.some(f=>f.name==='Egg white'))S.foods.push({id:uid(),name:'Egg white',kcal:52,p:10.9,c:0.7,f:0.2,unitName:'',unitG:0,sizes:[{name:'medium',g:29},{name:'large',g:33}],tags:['breakfast','protein']});S.v11=1;localStorage.setItem(KEY,JSON.stringify(S))}
 const mealTag={breakfast:'breakfast',lunch:'lunch',dinner:'dinner',snacks:'snack'};
 const portions=f=>f.sizes&&f.sizes.length?f.sizes:(f.unitG?[{name:f.unitName,g:f.unitG}]:[]);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
