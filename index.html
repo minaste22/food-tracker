@@ -170,6 +170,7 @@ if(!S.v10){
   S.foods.forEach(f=>{if(!f.tags||!f.tags.length)f.tags=R.filter(([t,re])=>re.test(f.name)).map(([t])=>t)});
   S.v10=1;localStorage.setItem(KEY,JSON.stringify(S))}
 if(!S.v11){if(!S.foods.some(f=>f.name==='Egg white'))S.foods.push({id:uid(),name:'Egg white',kcal:52,p:10.9,c:0.7,f:0.2,unitName:'',unitG:0,sizes:[{name:'medium',g:29},{name:'large',g:33}],tags:['breakfast','protein']});S.v11=1;localStorage.setItem(KEY,JSON.stringify(S))}
+if(!S.v12){if(!S.foods.some(f=>f.name==='Kumato cherry tomatoes'))S.foods.push({id:uid(),name:'Kumato cherry tomatoes',kcal:22,p:1.1,c:3.6,f:0.5,unitName:'',unitG:0,tags:['veg']});S.v12=1;localStorage.setItem(KEY,JSON.stringify(S))}
 const mealTag={breakfast:'breakfast',lunch:'lunch',dinner:'dinner',snacks:'snack'};
 const portions=f=>f.sizes&&f.sizes.length?f.sizes:(f.unitG?[{name:f.unitName,g:f.unitG}]:[]);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
@@ -346,9 +347,9 @@ function viewFoods(){
       <button class="btn" data-act="editMeal" data-id="">＋ New meal</button>`;
   }else{
     const fs=S.foods.filter(f=>foodFilter==='all'||(f.tags||[]).includes(foodFilter)).sort((a,b)=>a.name.localeCompare(b.name));
-    h+=`<button class="btn" style="margin-bottom:12px" data-act="newFood">＋ New food</button>
+    h+=`<div class="grid2" style="margin-bottom:12px"><button class="btn" data-act="newFood">＋ New food</button><button class="btn ghost" data-act="newMix">＋ New mix</button></div>
       <div style="overflow-x:auto;white-space:nowrap;margin:0 -16px 4px;padding:0 16px">${[['all','All','#2C2C2A'],...TAGS].map(([k,l,c])=>`<button class="chip" style="${foodFilter===k?`background:${c};color:#fff`:''}" data-act="foodFilter" data-t="${k}">${l}</button>`).join('')}</div>
-      <div class="card" style="padding:4px 14px">${fs.length?fs.map(f=>`<div class="row" style="border-top:1px solid var(--line);gap:6px"><button class="item" style="flex:1;border:0;display:flex;justify-content:space-between;padding:11px 0;text-align:left" data-act="editFood" data-id="${f.id}"><span>${esc(f.name)}${portions(f).length?`<br><span class="small mute">${portions(f).map(u=>`${esc(u.name)} ${u.g} g`).join(' · ')}</span>`:''}</span><span class="small" style="text-align:right">${r0(f.kcal)} kcal<br><span style="color:var(--p)">${r1(f.p)}P</span> <span style="color:var(--c)">${r1(f.c)}C</span> <span style="color:var(--f)">${r1(f.f)}F</span></span></button><button class="x" style="font-size:18px;padding:8px" aria-label="Add to shopping list" data-act="cartFood" data-id="${f.id}">🛒</button></div>`).join(''):'<div class="empty">No foods with this tag yet. Tag foods in their edit screen.</div>'}</div>`;
+      <div class="card" style="padding:4px 14px">${fs.length?fs.map(f=>`<div class="row" style="border-top:1px solid var(--line);gap:6px"><button class="item" style="flex:1;border:0;display:flex;justify-content:space-between;padding:11px 0;text-align:left" data-act="editFood" data-id="${f.id}"><span>${f.mix?'🥣 ':''}${esc(f.name)}${portions(f).length?`<br><span class="small mute">${portions(f).map(u=>`${esc(u.name)} ${u.g} g`).join(' · ')}</span>`:''}${f.mix?`<br><span class="small mute">${f.mix.items.map(i=>esc(i.name.replace(/ \(.*\)/,''))).join(' + ')}</span>`:''}</span><span class="small" style="text-align:right">${r0(f.kcal)} kcal<br><span style="color:var(--p)">${r1(f.p)}P</span> <span style="color:var(--c)">${r1(f.c)}C</span> <span style="color:var(--f)">${r1(f.f)}F</span></span></button><button class="x" style="font-size:18px;padding:8px" aria-label="Add to shopping list" data-act="cartFood" data-id="${f.id}">🛒</button></div>`).join(''):'<div class="empty">No foods with this tag yet. Tag foods in their edit screen.</div>'}</div>`;
   }
   return h;
 }
@@ -371,6 +372,26 @@ function sheetFood(f,keepTags){
     <button class="btn" data-act="saveFood" data-id="${f.id||''}">Save</button>
     ${isNew?'':`<button class="btn ghost" style="margin-top:8px;color:#A32D2D" data-act="delFood" data-id="${f.id}">Delete</button>`}`);
 }
+let draftMix=null;
+function mixCalc(m){const t={kcal:0,p:0,c:0,f:0,g:0};m.items.forEach(i=>{const f=S.foods.find(x=>x.id===i.foodId);if(!f)return;const v=calc(f,i.g);t.kcal+=v.kcal;t.p+=v.p;t.c+=v.c;t.f+=v.f;t.g+=i.g});
+  const T=num(m.total)||t.g;return{...t,T,per:T?{kcal:t.kcal*100/T,p:t.p*100/T,c:t.c*100/T,f:t.f*100/T}:{kcal:0,p:0,c:0,f:0}}}
+function sheetMix(){const m=draftMix,r=mixCalc(m),fs=sortedFoods().filter(f=>!f.mix);
+  openSheet(`<div class="row" style="margin-bottom:6px"><h2>${m.id?'Edit mix':'New mix'}</h2><button class="x" data-act="close">×</button></div>
+    <p class="small mute" style="margin:0">For anything you make and then eat part of: egg + cottage mix, a salad, a sauce. Weigh each ingredient as it goes in.</p>
+    <label class="f">Name</label><input id="xName" value="${esc(m.name)}" placeholder="Egg and cottage mix">
+    <div class="card" style="margin-top:12px;padding:6px 14px">${m.items.length?m.items.map((i,ix)=>`<div class="entry"><span>${esc(i.name)} <span class="mute small">· ${r1(i.g)} g</span></span><button class="x" data-act="rmMixItem" data-ix="${ix}">×</button></div>`).join(''):'<div class="empty">Add the ingredients below.</div>'}</div>
+    <div class="grid2"><select id="xFood">${fs.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select><input id="xG" type="text" inputmode="decimal" placeholder="grams"></div>
+    <button class="btn ghost" style="margin:8px 0 4px" data-act="addMixItem">＋ Add ingredient</button>
+    <label class="f">Total weight of the finished mix (g) — leave empty if it's just the ingredients added up (${r1(r.g)} g)</label>
+    <input id="xT" type="text" inputmode="decimal" value="${esc(m.total||'')}" placeholder="${r1(r.g)}">
+    <div class="grid4" style="margin:14px 0">
+      <div class="stat" style="background:var(--kcal-l);border:0"><div class="small">kcal/100g</div><b>${r0(r.per.kcal)}</b></div>
+      <div class="stat" style="background:var(--p-l);border:0"><div class="small">Protein</div><b>${r1(r.per.p)}</b></div>
+      <div class="stat" style="background:var(--c-l);border:0"><div class="small">Carbs</div><b>${r1(r.per.c)}</b></div>
+      <div class="stat" style="background:var(--f-l);border:0"><div class="small">Fat</div><b>${r1(r.per.f)}</b></div></div>
+    <button class="btn" data-act="saveMix">Save mix</button>
+    ${m.id?`<button class="btn ghost" style="margin-top:8px;color:#A32D2D" data-act="delFood" data-id="${m.id}">Delete mix</button>`:''}`)}
+function keepMixFields(){draftMix.name=document.getElementById('xName').value;draftMix.total=document.getElementById('xT').value}
 let draftMeal=null;
 function sheetMeal(){
   const m=draftMeal,t=totals(m.items),fs=sortedFoods();
@@ -521,7 +542,14 @@ document.addEventListener('click',e=>{
     toggleWorkout(){const w=el.dataset.w,ws=d.activity.workouts;const i=ws.indexOf(w);i<0?ws.push(w):ws.splice(i,1);save();render()},
     foodsSeg(){foodsSeg=el.dataset.s;render()},
     newFood(){backToAdd=!!el.dataset.back;sheetFood({name:el.dataset.name||''});setTimeout(()=>document.getElementById(el.dataset.name?'fK':'fName')?.focus(),50)},
-    editFood(){backToAdd=false;sheetFood(S.foods.find(f=>f.id===id))},
+    editFood(){backToAdd=false;const f=S.foods.find(x=>x.id===id);if(f.mix){draftMix={id:f.id,name:f.name,items:JSON.parse(JSON.stringify(f.mix.items)),total:f.mix.total||''};sheetMix()}else sheetFood(f)},
+    newMix(){draftMix={id:'',name:'',items:[],total:''};sheetMix()},
+    addMixItem(){keepMixFields();const f=S.foods.find(x=>x.id===document.getElementById('xFood').value),g=num(document.getElementById('xG').value);
+      if(!f||!(g>0)){toast('Pick an ingredient and grams');return}draftMix.items.push({foodId:f.id,name:f.name,g});sheetMix()},
+    rmMixItem(){keepMixFields();draftMix.items.splice(+el.dataset.ix,1);sheetMix()},
+    saveMix(){keepMixFields();const m=draftMix;if(!m.name.trim()){toast('Give your mix a name');return}if(!m.items.length){toast('Add at least one ingredient');return}
+      const r=mixCalc(m),data={name:m.name.trim(),kcal:r1(r.per.kcal),p:r1(r.per.p),c:r1(r.per.c),f:r1(r.per.f),unitName:'',unitG:0,sizes:null,mix:{items:m.items,total:num(m.total)||0}};
+      if(m.id)Object.assign(S.foods.find(x=>x.id===m.id),data);else S.foods.push({id:uid(),tags:[],...data});save();toast('Mix saved');closeSheet();render()},
     saveFood(){const v=x=>document.getElementById(x).value,num=x=>parseFloat(v(x).replace(',','.'))||0;
       if(!v('fName').trim()){toast('Give it a name');return}
       const data={name:v('fName').trim(),kcal:num('fK'),p:num('fP'),c:num('fC'),f:num('fF'),unitName:v('fU').trim(),unitG:num('fUG'),hidden:false,tags:[...draftTags]};
