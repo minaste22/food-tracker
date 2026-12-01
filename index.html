@@ -297,8 +297,8 @@ function viewToday(){
       ${es.length&&!op?`<span class="small mute">${esc(es[0].name)}${es.length>1?` and ${es.length-1} more`:''}</span>`:''}</span>
       <span class="mute small" style="text-align:right">${es.length?r0(t.kcal)+' kcal<br>'+(op?'▴':'▾'):''}</span></button>
       ${tline}
-      <div style="margin-top:6px">${(op?es:[]).map(e=>`<button class="entry" style="width:100%;text-align:left" data-act="editEntry" data-id="${e.id}">
-        <span>${esc(e.name)} <span class="mute small">· ${esc(e.amt)}${pctOf(e)<100?` · <span style="color:var(--c);font-weight:600">ate ${pctOf(e)}%</span>`:''}${k==='snacks'&&e.t?' · '+hm(e.t):''}</span></span><span class="mute">${r0(e.kcal)}</span></button>`).join('')}</div>
+      <div style="margin-top:6px">${(op?es:[]).map(e=>`<div class="entry" style="align-items:center;gap:8px"><button style="flex:1;display:flex;justify-content:space-between;text-align:left;gap:8px" data-act="editEntry" data-id="${e.id}">
+        <span>${esc(e.name)} <span class="mute small">· ${esc(e.amt)}${pctOf(e)<100?` · <span style="color:var(--c);font-weight:600">ate ${pctOf(e)}%</span>`:''}${k==='snacks'&&e.t?' · '+hm(e.t):''}</span></span><span class="mute">${r0(e.kcal)}</span></button><button class="pill" style="background:var(--kcal-l);color:var(--kcal);padding:5px 10px;font-size:13px" aria-label="Add one more" data-act="plusOne" data-id="${e.id}">＋1</button></div>`).join('')}</div>
       <div class="row" style="margin-top:8px"><button class="add" data-act="openAdd" data-meal="${k}">＋ Log</button>
       <span>${es.length&&op?`<button class="small mute" style="margin-right:12px" data-act="openPartial" data-meal="${k}">Didn't finish</button>`:''}${es.length>1&&op?`<button class="small mute" data-act="saveMealFromDay" data-meal="${k}">Save as meal</button>`:''}</span></div></div>`;
   }
@@ -360,9 +360,9 @@ function sheetAmount(label){
       <div class="stat" style="background:var(--f-l);border:0"><div class="small">Fat</div><b>${r1(m.f)}</b></div></div>
     <button class="btn" data-act="confirmAdd">Add to ${label}</button>`);
 }
-function addEntry(f,g,amtLabel){
+function addEntry(f,g,amtLabel,pu,n){
   const d=day(cur),before=totals(d.entries).p,m=calc(f,g);
-  d.entries.push({id:uid(),meal:addMeal,foodId:f.id,name:f.name,g,amt:amtLabel,...m,t:stamp()});
+  d.entries.push({id:uid(),meal:addMeal,foodId:f.id,name:f.name,g,amt:amtLabel,...m,t:stamp(),pu:pu||null,n:pu?n:null,step:pu?null:g});
   save();const after=totals(d.entries).p;
   if(before<S.settings.p&&after>=S.settings.p){confetti();toast('Protein goal hit! 💪')}
 }
@@ -552,7 +552,12 @@ document.addEventListener('click',e=>{
     setQ(){amtVal=el.dataset.v;sheetAdd()},
     confirmAdd(){const n=num(amtVal);if(!(n>0)){toast('Enter an amount first');return}
       const f=picked,pu=amtMode==='g'?null:portions(f)[+amtMode],g=pu?n*pu.g:n,lbl=pu?(/^\d/.test(pu.name)?`${r1(n*pu.g)} g`:`${fracLabel(n)} ${pu.name}`):`${n} g`;
-      addEntry(f,g,lbl);closeSheet();render()},
+      addEntry(f,g,lbl,pu&&!/^\d/.test(pu.name)?pu:null,n);closeSheet();render()},
+    plusOne(){const e=d.entries.find(x=>x.id===id),b=baseOf(e),step=e.pu?e.pu.g:(e.step||b.g),k=(b.g+step)/b.g;
+      ['kcal','p','c','f'].forEach(x=>b[x]*=k);b.g+=step;
+      if(e.pu){e.n=(e.n||1)+1;e.amt=`${fracLabel(e.n)} ${e.pu.name}`}else{e.step=step;e.amt=`${r1(b.g)} g`}
+      const pb=totals(d.entries).p;applyPct(e,pctOf(e));save();toast(`＋1 ${e.name.replace(/ \(.*\)/,'')}`);
+      if(pb<S.settings.p&&totals(d.entries).p>=S.settings.p){confetti();toast('Protein goal hit! 💪')}render()},
     quickHidden(){picked=S.foods.find(x=>x.id===id);amtMode=portions(picked).length?'0':'g';amtVal=portions(picked).length?'1':'';sheetAdd()},
     logMeal(){const m=S.meals.find(x=>x.id===id),before=totals(d.entries).p;
       {const t=stamp();m.items.forEach(i=>d.entries.push({...i,id:uid(),meal:addMeal,t}))}save();
