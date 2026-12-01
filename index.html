@@ -250,6 +250,21 @@ function events(dk){const d=S.days[dk];if(!d)return[];const ev=[];
   ev.sort((a,b)=>a.t-b.t);
   (d.hungry||[]).slice().sort((a,b)=>a-b).forEach(h=>{const e=ev.filter(x=>x.t<=h).pop();if(e&&e.full==null){e.full=h-e.t}});
   return ev}
+function baseOf(e){if(!e.base)e.base={g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f};return e.base}
+function applyPct(e,p){const b=baseOf(e),k=p/100;e.pct=p;e.g=b.g*k;e.kcal=b.kcal*k;e.p=b.p*k;e.c=b.c*k;e.f=b.f*k}
+const pctOf=e=>e.pct==null?100:e.pct;
+function slider(id,val){return `<div class="row" style="gap:10px;margin-top:6px"><input type="range" min="0" max="100" step="5" value="${val}" id="${id}" data-input="pct" style="flex:1;padding:0;border:0;accent-color:#7F77DD"><b id="${id}V" style="min-width:44px;text-align:right">${val}%</b></div>
+  <div style="margin-top:8px">${[25,50,75].map(v=>`<button class="chip" data-act="setPct" data-v="${v}" data-for="${id}">${v===25?'¼':v===50?'½':'¾'}</button>`).join('')}<button class="chip" style="background:var(--f-l);color:var(--f)" data-act="setPct" data-v="100" data-for="${id}">Finished ✓</button></div>`}
+let partSel=null,partMeal=null;
+function sheetPartial(){const d=day(cur),es=d.entries.filter(e=>e.meal===partMeal),sel=es.filter(e=>partSel.includes(e.id));
+  const ps=[...new Set(sel.map(pctOf))],val=ps.length===1?ps[0]:100;
+  openSheet(`<div class="row"><h2>Didn't finish</h2><button class="x" data-act="close">×</button></div>
+    <p class="small mute" style="margin:2px 0 8px">Tick what you didn't finish, then slide to how much you ate.</p>
+    <div class="card" style="padding:4px 14px">${es.map(e=>`<div class="check"><button class="box ${partSel.includes(e.id)?'on':''}" data-act="partTick" data-id="${e.id}">${partSel.includes(e.id)?'✓':''}</button><span style="flex:1">${esc(e.name)} <span class="small mute">· ${r1(baseOf(e).g)} g${pctOf(e)<100?` · ate ${pctOf(e)}%`:''}</span></span></div>`).join('')}</div>
+    <h2 style="font-size:15px">How much did you eat?</h2>${slider('pS',val)}
+    <div class="small mute" id="pSK" style="margin:10px 0">${partPreview(val)}</div>
+    <button class="btn" data-act="savePartial">Save</button>`)}
+function partPreview(v){const d=day(cur),sel=d.entries.filter(e=>partSel.includes(e.id));const full=sel.reduce((a,e)=>a+baseOf(e).kcal,0);return `${r0(full*v/100)} of ${r0(full)} kcal`}
 function streak(){let n=0;const x=new Date();const has=k=>S.days[k]&&S.days[k].entries.length;
   if(!has(dkey(x)))x.setDate(x.getDate()-1);while(has(dkey(x))){n++;x.setDate(x.getDate()-1)}return n}
 function weekStrip(){const ws=weekStart(parse(cur));let h='<div class="week">';
@@ -283,9 +298,9 @@ function viewToday(){
       <span class="mute small" style="text-align:right">${es.length?r0(t.kcal)+' kcal<br>'+(op?'▴':'▾'):''}</span></button>
       ${tline}
       <div style="margin-top:6px">${(op?es:[]).map(e=>`<button class="entry" style="width:100%;text-align:left" data-act="editEntry" data-id="${e.id}">
-        <span>${esc(e.name)} <span class="mute small">· ${esc(e.amt)}${k==='snacks'&&e.t?' · '+hm(e.t):''}</span></span><span class="mute">${r0(e.kcal)}</span></button>`).join('')}</div>
+        <span>${esc(e.name)} <span class="mute small">· ${esc(e.amt)}${pctOf(e)<100?` · <span style="color:var(--c);font-weight:600">ate ${pctOf(e)}%</span>`:''}${k==='snacks'&&e.t?' · '+hm(e.t):''}</span></span><span class="mute">${r0(e.kcal)}</span></button>`).join('')}</div>
       <div class="row" style="margin-top:8px"><button class="add" data-act="openAdd" data-meal="${k}">＋ Log</button>
-      ${es.length>1&&op?`<button class="small mute" data-act="saveMealFromDay" data-meal="${k}">Save as meal</button>`:''}</div></div>`;
+      <span>${es.length&&op?`<button class="small mute" style="margin-right:12px" data-act="openPartial" data-meal="${k}">Didn't finish</button>`:''}${es.length>1&&op?`<button class="small mute" data-act="saveMealFromDay" data-meal="${k}">Save as meal</button>`:''}</span></div></div>`;
   }
   h+=`<div class="card"><h2 style="margin-bottom:8px">Activity</h2>
     <div class="row" style="gap:8px"><input type="number" inputmode="numeric" placeholder="Steps" value="${esc(a.steps)}" data-input="steps" style="flex:1">
@@ -519,6 +534,10 @@ document.addEventListener('click',e=>{
       openSheet(`<div class="row"><h2>${MEALS.find(m=>m[0]===k)[1]} time</h2><button class="x" data-act="close">×</button></div><input id="mT" type="time" value="${e?hm(e.t):''}" style="margin-top:10px">
       <button class="btn" style="margin-top:12px" data-act="saveMealTime" data-meal="${k}">Save</button>`)},
     saveMealTime(){const v=document.getElementById('mT').value,k=el.dataset.meal;if(v){const t=atTime(cur,v);d.entries.filter(e=>e.meal===k).forEach(e=>e.t=t);save()}closeSheet();render()},
+    openPartial(){partMeal=el.dataset.meal;const es=day(cur).entries.filter(e=>e.meal===partMeal);const part=es.filter(e=>pctOf(e)<100);partSel=(part.length?part:es).map(e=>e.id);sheetPartial()},
+    partTick(){const v=+document.getElementById('pS').value,i=partSel.indexOf(id);i<0?partSel.push(id):partSel.splice(i,1);sheetPartial();const sl=document.getElementById('pS');sl.value=v;document.getElementById('pSV').textContent=v+'%';document.getElementById('pSK').textContent=partPreview(v)},
+    setPct(){const sl=document.getElementById(el.dataset.for);sl.value=el.dataset.v;sl.dispatchEvent(new Event('input',{bubbles:true}))},
+    savePartial(){const v=+document.getElementById('pS').value;day(cur).entries.filter(e=>partSel.includes(e.id)).forEach(e=>applyPct(e,v));save();toast(v===100?'Marked as finished ✓':`Saved: ate ${v}%`);closeSheet();render()},
     setMeal(){addMeal=el.dataset.m;sheetAdd()},
     goDay(){cur=el.dataset.k;render()},
     toggleMeal(){const k=el.dataset.meal;openMeals[k]=!openMeals[k];render()},
@@ -542,12 +561,16 @@ document.addEventListener('click',e=>{
     editEntry(){const en=d.entries.find(x=>x.id===id);
       openSheet(`<div class="row"><h2>${esc(en.name)}</h2><button class="x" data-act="close">×</button></div>
         <p class="mute small">${esc(en.amt)} · ${r0(en.kcal)} kcal · P ${r1(en.p)} · C ${r1(en.c)} · F ${r1(en.f)}</p>
-        <label class="f">Change grams</label><input id="eG" type="text" inputmode="decimal" value="${r1(en.g)}">
+        <label class="f">Amount served (g)</label><input id="eG" type="text" inputmode="decimal" value="${r1(baseOf(en).g)}">
+        <label class="f">How much did you eat?</label>${slider('pE',pctOf(en))}
+        <label class="f">Or weigh what's left (g)</label><input id="eL" type="text" inputmode="decimal" placeholder="leftover grams">
         <label class="f">Time eaten</label><input id="eT" type="time" value="${en.t?hm(en.t):''}">
         <button class="btn" style="margin-top:12px" data-act="saveEntry" data-id="${id}">Save</button>
         <button class="btn ghost" style="margin-top:8px;color:#A32D2D" data-act="delEntry" data-id="${id}">Remove</button>`)},
     saveEntry(){const en=d.entries.find(x=>x.id===id),g=num(document.getElementById('eG').value);if(!(g>0))return;
-      const k=g/en.g;if(Math.abs(g-en.g)>0.01){['kcal','p','c','f'].forEach(x=>en[x]*=k);en.g=g;en.amt=`${r1(g)} g`}const tv=document.getElementById('eT').value;if(tv)en.t=atTime(cur,tv);save();closeSheet();render()},
+      const b=baseOf(en),k=g/b.g;if(Math.abs(g-b.g)>0.01){['kcal','p','c','f'].forEach(x=>b[x]*=k);b.g=g;en.amt=`${r1(g)} g`}
+      let pc=+document.getElementById('pE').value;const left=num(document.getElementById('eL').value);if(left>=0&&left<=b.g&&document.getElementById('eL').value!=='')pc=Math.round((b.g-left)/b.g*100);
+      applyPct(en,pc);const tv=document.getElementById('eT').value;if(tv)en.t=atTime(cur,tv);save();closeSheet();render()},
     delEntry(){d.entries=d.entries.filter(x=>x.id!==id);save();closeSheet();render()},
     saveMealFromDay(){const es=d.entries.filter(x=>x.meal===el.dataset.meal);
       draftMeal={id:'',name:'',items:es.map(({id,meal,...r})=>r)};sheetMeal()},
@@ -606,6 +629,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const k=e.target.dataset.input;if(!k)return;
   if(k==='steps'){day(cur).activity.steps=e.target.value;save()}
+  if(k==='pct'){const v=+e.target.value;document.getElementById(e.target.id+'V').textContent=v+'%';if(e.target.id==='pS')document.getElementById('pSK').textContent=partPreview(v)}
   if(k==='addQ'){addQ=e.target.value;const pos=e.target.selectionStart;sheetAdd();const i=document.getElementById('addQ');i.focus();i.setSelectionRange(pos,pos)}
   if(k==='amt'){amtVal=e.target.value;const lbl=MEALS.find(m=>m[0]===addMeal)[1];sheetAmount(lbl);const i=document.getElementById('amt');i.focus();const l=i.value.length;try{i.setSelectionRange(l,l)}catch(_){}}
 });
