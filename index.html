@@ -171,6 +171,18 @@ if(!S.v10){
   S.v10=1;localStorage.setItem(KEY,JSON.stringify(S))}
 if(!S.v11){if(!S.foods.some(f=>f.name==='Egg white'))S.foods.push({id:uid(),name:'Egg white',kcal:52,p:10.9,c:0.7,f:0.2,unitName:'',unitG:0,sizes:[{name:'medium',g:29},{name:'large',g:33}],tags:['breakfast','protein']});S.v11=1;localStorage.setItem(KEY,JSON.stringify(S))}
 if(!S.v12){if(!S.foods.some(f=>f.name==='Kumato cherry tomatoes'))S.foods.push({id:uid(),name:'Kumato cherry tomatoes',kcal:22,p:1.1,c:3.6,f:0.5,unitName:'',unitG:0,tags:['veg']});S.v12=1;localStorage.setItem(KEY,JSON.stringify(S))}
+if(!S.v13){
+  let ch=S.foods.find(f=>f.name==='Cottage cheese (Olympus)');
+  if(!ch){ch={id:uid(),name:'Cottage cheese (Olympus)',kcal:92,p:11,c:3,f:4,unitName:'',unitG:0,tags:['breakfast','protein']};S.foods.push(ch)}
+  const egg=S.foods.find(f=>f.name==='Egg'),km=S.foods.find(f=>f.name==='Kumato cherry tomatoes');
+  let mx=S.foods.find(f=>f.name==='Egg and cottage mix');
+  if(!mx&&egg){const items=[{foodId:egg.id,name:'Egg',g:282},{foodId:ch.id,name:ch.name,g:169}],T=451;
+    const k=egg.kcal*2.82+ch.kcal*1.69,P=egg.p*2.82+ch.p*1.69,C=egg.c*2.82+ch.c*1.69,F=egg.f*2.82+ch.f*1.69;
+    mx={id:uid(),name:'Egg and cottage mix',kcal:Math.round(k*1000/T)/10,p:Math.round(P*1000/T)/10,c:Math.round(C*1000/T)/10,f:Math.round(F*1000/T)/10,unitName:'',unitG:0,sizes:null,tags:['breakfast','protein'],mix:{items,total:T}};S.foods.push(mx)}
+  const dd=S.days['2026-12-01']||(S.days['2026-12-01']={entries:[],activity:{steps:'',stretched:false,workouts:[]},weight:''});
+  const add=(f,g)=>{if(f)dd.entries.push({id:uid(),meal:'breakfast',foodId:f.id,name:f.name,g,amt:g+' g',kcal:f.kcal*g/100,p:f.p*g/100,c:f.c*g/100,f:f.f*g/100})};
+  add(mx,103);add(km,33);
+  S.v13=1;localStorage.setItem(KEY,JSON.stringify(S))}
 const mealTag={breakfast:'breakfast',lunch:'lunch',dinner:'dinner',snacks:'snack'};
 const portions=f=>f.sizes&&f.sizes.length?f.sizes:(f.unitG?[{name:f.unitName,g:f.unitG}]:[]);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
@@ -263,7 +275,8 @@ function viewToday(){
   if(hung.length)h+=`<div style="margin-bottom:8px">${hung.map((t,i)=>`<span class="chip" style="background:var(--p-l);color:var(--p)"><button data-act="editHungry" data-i="${i}">Hungry ${hm(t)}</button><button class="x" style="color:var(--p);font-size:16px" aria-label="Remove" data-act="rmHungry" data-i="${i}">×</button></span>`).join('')}</div>`;
   for(const[k,l,col]of MEALS){
     const mev=EV.filter(e=>e.meal===k);
-    const tline=mev.length?`<div class="small mute" style="margin-top:2px">🕐 ${mev.map(e=>k==='snacks'?`<span>${hm(e.t)}</span>${e.full!=null?` <span style="color:var(--f);font-weight:600">· full ${dur(e.full)}</span>`:''}`:`<button class="mute" style="text-decoration:underline dotted" data-act="editMealTime" data-meal="${k}">${hm(e.t)}</button>${e.full!=null?` · <span style="color:var(--f);font-weight:600">kept you full ${dur(e.full)}</span>`:''}`).join(' &nbsp;·&nbsp; ')}</div>`:'';
+    const noT=k!=='snacks'&&!mev.length&&d.entries.some(e=>e.meal===k);
+    const tline=noT?`<div class="small" style="margin-top:2px"><button class="add" style="font-size:13px" data-act="editMealTime" data-meal="${k}">🕐 Add time</button></div>`:mev.length?`<div class="small mute" style="margin-top:2px">🕐 ${mev.map(e=>k==='snacks'?`<span>${hm(e.t)}</span>${e.full!=null?` <span style="color:var(--f);font-weight:600">· full ${dur(e.full)}</span>`:''}`:`<button class="mute" style="text-decoration:underline dotted" data-act="editMealTime" data-meal="${k}">${hm(e.t)}</button>${e.full!=null?` · <span style="color:var(--f);font-weight:600">kept you full ${dur(e.full)}</span>`:''}`).join(' &nbsp;·&nbsp; ')}</div>`:'';
     const es=d.entries.filter(e=>e.meal===k),t=totals(es),op=openMeals[k];
     h+=`<div class="card meal"><button class="row" style="width:100%;text-align:left" data-act="toggleMeal" data-meal="${k}"><span><h2><span class="dot" style="background:${col}"></span>${l}</h2>
       ${es.length&&!op?`<span class="small mute">${esc(es[0].name)}${es.length>1?` and ${es.length-1} more`:''}</span>`:''}</span>
